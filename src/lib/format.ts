@@ -77,7 +77,8 @@ export function topStatFromMap(
 
   for (const [k, stat] of map) {
     const val = metric === 'time' ? stat.ms : stat.plays;
-    if (val > bestVal) {
+    const tie = val === bestVal && (metric === 'plays' ? stat.ms > bestMs : stat.plays > bestPlays);
+    if (val > bestVal || tie) {
       bestVal = val;
       bestK = k;
       bestMs = stat.ms;

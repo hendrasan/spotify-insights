@@ -9,6 +9,7 @@
   import type {
     ArtistStat,
     FilterState,
+    MonthStat,
     ParsedFileSummary,
     RawStreamEvent,
     TrackStat,
@@ -22,6 +23,7 @@
   import FilesModal from './lib/components/FilesModal.svelte';
   import ArtistModal from './lib/components/ArtistModal.svelte';
   import TrackModal from './lib/components/TrackModal.svelte';
+  import MonthModal from './lib/components/MonthModal.svelte';
   import OverviewSection from './lib/components/sections/OverviewSection.svelte';
   import CalendarSection from './lib/components/sections/CalendarSection.svelte';
   import DiscoverySection from './lib/components/sections/DiscoverySection.svelte';
@@ -81,6 +83,8 @@
   let guideModalOpen = $state(false);
   let inspectedArtist = $state<ArtistStat | null>(null);
   let inspectedTrack = $state<TrackStat | null>(null);
+  let inspectedMonthKey = $state<string | null>(null);
+  let inspectedMonthMode = $state<'artists' | 'tracks'>('tracks');
   let hintsDismissed = $state(false);
   let activeSection = $state('sec-overview');
   let dashDragging = $state(false);
@@ -109,22 +113,36 @@
     analytics ? `${analytics.firstEvent.dateKey} to ${analytics.lastEvent.dateKey}` : 'No matching plays',
   );
 
-  // Keep inspectedArtist / inspectedTrack fresh when filters change
+  // Keep inspectedArtist / inspectedTrack / inspectedMonth fresh when filters change
   let currentInspectedArtist = $derived(
     inspectedArtist && analytics ? (analytics.artistsMap.get(inspectedArtist.artist) ?? null) : null,
   );
   let currentInspectedTrack = $derived(
     inspectedTrack && analytics ? (analytics.tracksMap.get(inspectedTrack.trackKey) ?? null) : null,
   );
+  let currentInspectedMonth = $derived(
+    inspectedMonthKey && analytics
+      ? (analytics.months.find((m) => m.monthKey === inspectedMonthKey) ?? null)
+      : null,
+  );
 
   function openArtist(artist: ArtistStat) {
     inspectedTrack = null;
+    inspectedMonthKey = null;
     inspectedArtist = artist;
   }
 
   function openTrack(track: TrackStat) {
     inspectedArtist = null;
+    inspectedMonthKey = null;
     inspectedTrack = track;
+  }
+
+  function openMonth(month: MonthStat, mode: 'artists' | 'tracks') {
+    inspectedArtist = null;
+    inspectedTrack = null;
+    inspectedMonthMode = mode;
+    inspectedMonthKey = month.monthKey;
   }
 
   // Scrollspy for sticky sub-navigation
@@ -178,6 +196,7 @@
     isSampleMode = false;
     inspectedArtist = null;
     inspectedTrack = null;
+    inspectedMonthKey = null;
     hintsDismissed = false;
     filters.year = 'all';
     toast.push('Archive cleared', { tone: 'neutral' });
@@ -191,6 +210,7 @@
     isSampleMode = true;
     inspectedArtist = null;
     inspectedTrack = null;
+    inspectedMonthKey = null;
     hintsDismissed = false;
     filters.year = 'all';
     filters.mode = 'all';
@@ -209,6 +229,7 @@
     isSampleMode = false;
     inspectedArtist = null;
     inspectedTrack = null;
+    inspectedMonthKey = null;
     filters.year = 'all';
     window.scrollTo({ top: 0 });
   }
@@ -542,6 +563,7 @@
           {theme}
           onInspectArtist={openArtist}
           onInspectTrack={openTrack}
+          onInspectMonth={openMonth}
         />
 
         <DiscoverySection
@@ -625,6 +647,16 @@
     {theme}
     onclose={() => (inspectedTrack = null)}
     onInspectArtist={openArtist}
+  />
+
+  <MonthModal
+    month={currentInspectedMonth}
+    initialMode={inspectedMonthMode}
+    data={analytics}
+    onclose={() => (inspectedMonthKey = null)}
+    onSelectMonth={(m) => (inspectedMonthKey = m.monthKey)}
+    onInspectArtist={openArtist}
+    onInspectTrack={openTrack}
   />
 {/if}
 

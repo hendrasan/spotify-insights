@@ -7,12 +7,11 @@
   import {
     fmtDateNice,
     fmtDuration,
-    fmtMetric,
     fmtMonthShort,
     MONTH_NAMES,
     topStatFromMap,
   } from '../../format';
-  import type { ArtistStat, ComputedAnalytics, MetricMode, TrackStat } from '../../types';
+  import type { ArtistStat, ComputedAnalytics, MetricMode, MonthStat, TrackStat } from '../../types';
 
   interface Props {
     data: ComputedAnalytics;
@@ -22,9 +21,19 @@
     theme: 'light' | 'dark';
     onInspectArtist: (artist: ArtistStat) => void;
     onInspectTrack: (track: TrackStat) => void;
+    onInspectMonth: (month: MonthStat, mode: 'artists' | 'tracks') => void;
   }
 
-  let { data, metric, selectedYear, availableYears, theme, onInspectArtist, onInspectTrack }: Props = $props();
+  let {
+    data,
+    metric,
+    selectedYear,
+    availableYears,
+    theme,
+    onInspectArtist,
+    onInspectTrack,
+    onInspectMonth,
+  }: Props = $props();
 
   // When viewing 'all' years, let user inspect a specific year on the 365-day calendar
   let calendarYear = $state<string>('');
@@ -180,17 +189,15 @@
   let eraTimeline = $derived.by(() => {
     const ordered = eraOrder === 'desc' ? [...data.months].reverse() : data.months;
 
-    // Precompute leading artist or track for every month using exact per-item ms & plays
+    // Always rank Artist & Song of the month by play count so longer songs don't skew results
     const allEntries = ordered.map((m) => {
       if (eraMode === 'artists') {
-        const top = topStatFromMap(m.artists, metric);
-        const sharePct = Math.round(
-          ((metric === 'time' ? top.ms : top.plays) / Math.max(1, metric === 'time' ? m.ms : m.plays)) * 100,
-        );
+        const top = topStatFromMap(m.artists, 'plays');
+        const sharePct = Math.round((top.plays / Math.max(1, m.plays)) * 100);
         return {
           month: m,
           primary: top.key,
-          secondary: `${sharePct}% of month · ${metric === 'time' ? `${top.plays.toLocaleString()} plays` : fmtDuration(top.ms)}`,
+          secondary: `${sharePct}% of monthly plays · ${fmtDuration(top.ms)}`,
           ms: top.ms,
           plays: top.plays,
           artistObj: data.artistsMap.get(top.key) ?? null,
@@ -198,7 +205,7 @@
         };
       }
 
-      const top = topStatFromMap(m.tracks, metric);
+      const top = topStatFromMap(m.tracks, 'plays');
       const [trackName, trackArtist] = top.key.split('|||');
       return {
         month: m,
@@ -211,19 +218,18 @@
       };
     });
 
-    let maxVal = 1;
+    let maxPlays = 1;
     let peakMonthKey = '';
     for (const entry of allEntries) {
-      const v = metric === 'time' ? entry.ms : entry.plays;
-      if (v > maxVal) {
-        maxVal = v;
+      if (entry.plays > maxPlays) {
+        maxPlays = entry.plays;
         peakMonthKey = entry.month.monthKey;
       }
     }
 
     const items = showAllEras ? allEntries : allEntries.slice(0, 12);
     const multiYear = new Set(items.map((e) => e.month.y)).size > 1;
-    return { items, maxVal, peakMonthKey, multiYear };
+    return { items, maxPlays, peakMonthKey, multiYear };
   });
 </script>
 
@@ -369,9 +375,9 @@
         <h3 class="text-sm font-medium" style="color: var(--text-primary);">Artist &amp; Song of the month</h3>
         <p class="text-xs" style="color: var(--text-muted);">
           {#if eraMode === 'artists'}
-            Your #1 artist each month, sized by how much you listened to them
+            Your #1 most-played artist each month (ranked by plays)
           {:else}
-            Your #1 song each month, sized by how much you played it
+            Your #1 most-played song each month (ranked by plays)
           {/if}
         </p>
       </div>
@@ -401,7 +407,7 @@
         {@const showYearHeader = eraTimeline.multiYear && (!prev || prev.y !== m.y)}
         {@const endsBeforeYearHeader = eraTimeline.multiYear && next !== null && next.y !== m.y}
         {@const isPeak = m.monthKey === eraTimeline.peakMonthKey && data.months.length > 1}
-        {@const pct = ((metric === 'time' ? entry.ms : entry.plays) / eraTimeline.maxVal) * 100}
+        {@const pct = (entry.plays / eraTimeline.maxPlays) * 100}
         {@const isFirst = idx === 0}
         {@const isLast = idx === eraTimeline.items.length - 1}
         {@const canInspect = eraMode === 'artists' ? entry.artistObj !== null : entry.trackObj !== null}
@@ -418,18 +424,7 @@
           </div>
         {/if}
 
-        <button
-          type="button"
-          class="era-row row-interactive relative flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left"
-          onclick={() => {
-            if (eraMode === 'artists' && entry.artistObj) {
-              onInspectArtist(entry.artistObj);
-            } else if (eraMode === 'tracks' && entry.trackObj) {
-              onInspectTrack(entry.trackObj);
-            }
-          }}
-          disabled={!canInspect}
-        >
+        <div class="era-row row-interactive relative flex w-full items-center gap-3 px-5 py-2.5">
           <!-- Month label -->
           <span class="mono-num w-14 shrink-0 text-xs" style="color: var(--text-muted);">
             {MONTH_NAMES[m.m]}{!eraTimeline.multiYear ? ` ${String(m.y).slice(2)}` : ''}
@@ -458,8 +453,19 @@
             {/if}
           </span>
 
-          <!-- Primary & secondary -->
-          <div class="min-w-0 flex-1">
+          <!-- Primary & secondary (clickable for artist/track deep dive) -->
+          <button
+            type="button"
+            class="min-w-0 flex-1 cursor-pointer text-left disabled:cursor-default"
+            onclick={() => {
+              if (eraMode === 'artists' && entry.artistObj) {
+                onInspectArtist(entry.artistObj);
+              } else if (eraMode === 'tracks' && entry.trackObj) {
+                onInspectTrack(entry.trackObj);
+              }
+            }}
+            disabled={!canInspect}
+          >
             <div class="flex items-center gap-2">
               <span
                 class="row-label truncate text-[13px] font-medium"
@@ -476,16 +482,19 @@
                   Peak
                 </span>
               {/if}
+              <span class="row-arrow inline-flex shrink-0" style="color: var(--text-muted);">
+                <ArrowUpRight class="h-3 w-3" />
+              </span>
             </div>
             <p class="mt-0.5 truncate text-xs" style="color: var(--text-secondary);" title={entry.secondary}>
               {entry.secondary}
             </p>
-          </div>
+          </button>
 
-          <!-- Per-item volume bar + metric + arrow -->
+          <!-- Per-item volume bar + metric + View top 10 -->
           <div class="flex shrink-0 items-center gap-3">
             <div
-              class="hidden h-1.5 w-20 overflow-hidden rounded-full sm:block"
+              class="hidden h-1.5 w-20 overflow-hidden rounded-full md:block"
               style="background-color: var(--bg-subtle);"
             >
               <div
@@ -494,16 +503,21 @@
               ></div>
             </div>
             <span
-              class="mono-num w-16 text-right text-xs font-medium"
+              class="mono-num w-20 text-right text-xs font-medium"
               style="color: {isPeak ? 'var(--accent)' : 'var(--text-secondary)'};"
             >
-              {fmtMetric(entry.ms, entry.plays, metric)}
+              {entry.plays.toLocaleString()} play{entry.plays === 1 ? '' : 's'}
             </span>
-            <span class="row-arrow inline-flex shrink-0" style="color: var(--text-muted);">
-              <ArrowUpRight class="h-3.5 w-3.5" />
-            </span>
+            <button
+              type="button"
+              class="pressable cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium whitespace-nowrap"
+              style="background-color: var(--bg-subtle); color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--border-hairline);"
+              onclick={() => onInspectMonth(m, eraMode)}
+            >
+              Top 10
+            </button>
           </div>
-        </button>
+        </div>
       {/each}
     </div>
 
