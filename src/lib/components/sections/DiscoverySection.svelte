@@ -178,7 +178,9 @@
     <div class="surface-card flex flex-col overflow-hidden">
       <div class="px-4 py-3.5" style="border-bottom: 1px solid var(--border-hairline);">
         <h3 class="text-sm font-medium" style="color: var(--text-primary);">One-hit wonders</h3>
-        <p class="mt-0.5 text-xs" style="color: var(--text-muted);">≥80% of plays from one track (min 5)</p>
+        <p class="mt-0.5 text-xs" style="color: var(--text-muted);">
+          Artists you mostly know for a single song (80%+ of their plays, min. 5)
+        </p>
       </div>
       <div class="divide-y" style="border-color: var(--border-hairline);">
         {#if data.oneHitWonders.length}
@@ -203,19 +205,21 @@
     <div class="surface-card flex flex-col overflow-hidden">
       <div class="px-4 py-3.5" style="border-bottom: 1px solid var(--border-hairline);">
         <h3 class="text-sm font-medium" style="color: var(--text-primary);">Deep cuts loyalty</h3>
-        <p class="mt-0.5 text-xs" style="color: var(--text-muted);">Artists with the widest unique catalog played</p>
+        <p class="mt-0.5 text-xs" style="color: var(--text-muted);">
+          Artists where you’ve explored the most different songs
+        </p>
       </div>
       <div class="divide-y" style="border-color: var(--border-hairline);">
         {#each data.deepCuts as item}
           {@const artistObj = data.artistsMap.get(item.artist)}
           <button
             type="button"
-            class="pressable row-hover flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs"
+            class="row-interactive group flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs"
             style="border-color: var(--border-hairline);"
             onclick={() => artistObj && onInspectArtist(artistObj)}
           >
             <div class="min-w-0">
-              <p class="truncate font-medium" style="color: var(--text-primary);">{item.artist}</p>
+              <p class="row-label truncate font-medium" style="color: var(--text-primary);">{item.artist}</p>
               <p class="mono-num text-[11px]" style="color: var(--text-muted);">
                 {fmtMetric(item.ms, item.plays, metric)}
               </p>
@@ -232,7 +236,9 @@
     <div class="surface-card flex flex-col overflow-hidden">
       <div class="px-4 py-3.5" style="border-bottom: 1px solid var(--border-hairline);">
         <h3 class="text-sm font-medium" style="color: var(--text-primary);">Full-album sessions</h3>
-        <p class="mt-0.5 text-xs" style="color: var(--text-muted);">5+ tracks from one album uninterrupted</p>
+        <p class="mt-0.5 text-xs" style="color: var(--text-muted);">
+          Times you played 5+ songs from the same album in a row without switching
+        </p>
       </div>
       <div class="divide-y" style="border-color: var(--border-hairline);">
         {#if data.albumSessions.length}

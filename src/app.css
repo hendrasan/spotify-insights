@@ -158,13 +158,61 @@ body {
 
 /* Subtle interactive row hover gated for fine pointer devices */
 .row-hover {
-  transition: background-color 140ms ease;
+  transition: background-color 150ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .row-hover:hover {
     background-color: var(--bg-subtle);
   }
+}
+
+/* Wide clickable rows: tactile background + gentle inner micro-shift instead of jumping via full-row scale */
+.row-interactive {
+  transition: background-color 150ms ease;
+}
+
+.row-interactive .row-label {
+  transition: transform 180ms var(--ease-out), color 150ms ease;
+}
+
+.row-interactive .row-arrow {
+  opacity: 0;
+  transform: translate(-3px, 3px);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+.row-interactive .row-bar {
+  opacity: 0.85;
+  transition: opacity 150ms ease, width 260ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row-interactive:hover {
+    background-color: var(--bg-subtle);
+  }
+  .row-interactive:hover .row-label {
+    transform: translateX(2px);
+  }
+  .row-interactive:hover .row-arrow {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  .row-interactive:hover .row-bar {
+    opacity: 1;
+  }
+}
+
+.row-interactive:active {
+  background-color: var(--bg-hover);
+  transition-duration: 90ms;
+}
+
+.row-interactive:focus-visible .row-arrow {
+  opacity: 1;
+  transform: translate(0, 0);
 }
 
 /* Calendar cell hover gated for pointer devices */
@@ -220,6 +268,10 @@ body {
     animation-duration: 180ms;
   }
   .pressable:active:not(:disabled) {
+    transform: none;
+  }
+  .row-interactive:hover .row-label,
+  .row-interactive .row-arrow {
     transform: none;
   }
   .cal-cell:hover {

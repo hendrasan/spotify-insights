@@ -49,6 +49,9 @@
 
     <div class="p-5">
       {#if activeTab === 'streaks'}
+        <p class="mb-3.5 text-xs" style="color: var(--text-muted);">
+          Songs you played on consecutive calendar days without breaking the chain.
+        </p>
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div class="flex items-center gap-1.5">
             <span style="color: var(--text-muted);">Minimum streak:</span>
@@ -106,7 +109,7 @@
         {/if}
       {:else if activeTab === 'staples'}
         <p class="mb-4 text-xs" style="color: var(--text-muted);">
-          Tracks appearing across the most calendar months (Jan–Dec presence; hover cells for play counts).
+          Songs that stayed in your rotation across the most calendar months (hover a month for play count).
         </p>
         <div class="divide-y" style="border-color: var(--border-hairline);">
           {#each data.staples as item}
@@ -138,6 +141,9 @@
           {/each}
         </div>
       {:else if activeTab === 'binges'}
+        <p class="mb-4 text-xs" style="color: var(--text-muted);">
+          The most times you played a single song within one calendar day.
+        </p>
         {#if data.binges.length}
           <div class="grid grid-cols-1 gap-x-6 divide-y md:grid-cols-2" style="border-color: var(--border-hairline);">
             {#each data.binges as item}
@@ -163,7 +169,7 @@
         {/if}
       {:else if activeTab === 'flash'}
         <p class="mb-4 text-xs" style="color: var(--text-muted);">
-          One-month wonders: at least 5 plays with 70% or more concentrated in a single month.
+          Short-lived favorites — songs with at least 5 plays where 70% or more happened in a single month.
         </p>
         {#if data.flashObsessions.length}
           <div class="grid grid-cols-1 gap-x-6 divide-y md:grid-cols-2" style="border-color: var(--border-hairline);">
@@ -174,13 +180,20 @@
               >
                 <div class="min-w-0">
                   <p class="truncate font-medium" style="color: var(--text-primary);">{item.track}</p>
-                  <p class="truncate text-[11px]" style="color: var(--text-muted);">
-                    {item.artist} · Peak {fmtMonthKey(item.peakMonth)}
-                  </p>
+                  <p class="truncate text-[11px]" style="color: var(--text-muted);">{item.artist}</p>
                 </div>
-                <span class="mono-num shrink-0 font-medium" style="color: var(--text-primary);">
-                  {item.peakPlays}/{item.totalPlays} ({Math.round(item.share * 100)}%)
-                </span>
+                <div class="shrink-0 text-right text-[11px]" style="color: var(--text-secondary);">
+                  <span class="mono-num font-medium" style="color: var(--text-primary);">
+                    {item.peakPlays}/{item.totalPlays}
+                  </span>
+                  <span class="mono-num" style="color: var(--text-muted);">
+                    ({Math.round(item.share * 100)}%)
+                  </span>
+                  <span class="ml-1">played in</span>
+                  <span class="ml-0.5 font-semibold" style="color: var(--accent);">
+                    {fmtMonthKey(item.peakMonth)}
+                  </span>
+                </div>
               </div>
             {/each}
           </div>
@@ -188,6 +201,9 @@
           <p class="py-4 text-xs" style="color: var(--text-muted);">No flash obsessions found.</p>
         {/if}
       {:else if activeTab === 'gotos'}
+        <p class="mb-4 text-xs" style="color: var(--text-muted);">
+          Songs you intentionally picked to play, alongside tracks you immediately looped back-to-back.
+        </p>
         <div class="grid grid-cols-1 gap-8 md:grid-cols-2">
           <div>
             <h4 class="mb-2.5 text-xs font-medium" style="color: var(--text-secondary);">
@@ -240,6 +256,9 @@
           </div>
         </div>
       {:else if activeTab === 'comebacks'}
+        <p class="mb-4 text-xs" style="color: var(--text-muted);">
+          Songs you returned to after the longest break without playing them (at least 14 days apart).
+        </p>
         {#if data.comebacks.length}
           <div class="grid grid-cols-1 gap-x-6 divide-y md:grid-cols-2" style="border-color: var(--border-hairline);">
             {#each data.comebacks as item}

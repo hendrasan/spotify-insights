@@ -21,7 +21,6 @@
   import ArtistModal from './lib/components/ArtistModal.svelte';
   import OverviewSection from './lib/components/sections/OverviewSection.svelte';
   import CalendarSection from './lib/components/sections/CalendarSection.svelte';
-  import RoutineSection from './lib/components/sections/RoutineSection.svelte';
   import DiscoverySection from './lib/components/sections/DiscoverySection.svelte';
   import HabitsSection from './lib/components/sections/HabitsSection.svelte';
   import QuirksSection from './lib/components/sections/QuirksSection.svelte';
@@ -116,7 +115,6 @@
     const ids = [
       'sec-overview',
       'sec-calendar',
-      'sec-routine',
       'sec-discovery',
       'sec-habits',
       'sec-quirks',
@@ -447,12 +445,6 @@
           onInspectArtist={(a) => (inspectedArtist = a)}
         />
 
-        <RoutineSection
-          data={analytics}
-          metric={filters.metric}
-          onInspectArtist={(a) => (inspectedArtist = a)}
-        />
-
         <DiscoverySection
           data={analytics}
           metric={filters.metric}
@@ -462,7 +454,7 @@
 
         <HabitsSection data={analytics} />
 
-        <QuirksSection data={analytics} {theme} />
+        <QuirksSection data={analytics} />
 
         <LeaderboardsSection
           data={analytics}

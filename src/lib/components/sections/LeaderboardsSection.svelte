@@ -116,14 +116,14 @@
         {@const pct = ((metric === 'time' ? artist.ms : artist.plays) / maxArtistVal) * 100}
         <button
           type="button"
-          class="pressable row-hover group relative flex w-full items-center gap-4 px-5 py-3 text-left text-xs"
+          class="row-interactive relative flex w-full cursor-pointer items-center gap-4 px-5 py-3 text-left text-xs"
           style="border-color: var(--border-hairline);"
           onclick={() => onInspectArtist(artist)}
         >
           <span class="mono-num w-5 shrink-0 text-right" style="color: var(--text-muted);">{i + 1}</span>
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline justify-between gap-3">
-              <span class="truncate text-[13px] font-medium" style="color: var(--text-primary);">
+              <span class="row-label truncate text-[13px] font-medium" style="color: var(--text-primary);">
                 {artist.artist}
               </span>
               <span class="mono-num shrink-0 font-medium" style="color: var(--text-primary);">
@@ -132,15 +132,14 @@
             </div>
             <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full" style="background-color: var(--bg-subtle);">
               <div
-                class="h-full rounded-full"
-                style="width: {pct.toFixed(1)}%; background-color: var(--accent); transition: width 260ms var(--ease-out);"
+                class="row-bar h-full rounded-full"
+                style="width: {pct.toFixed(1)}%; background-color: var(--accent);"
               ></div>
             </div>
           </div>
-          <ArrowUpRight
-            class="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-            style="color: var(--text-muted);"
-          />
+          <span class="row-arrow inline-flex shrink-0" style="color: var(--text-muted);">
+            <ArrowUpRight class="h-3.5 w-3.5" />
+          </span>
         </button>
       {/each}
     </div>
@@ -248,12 +247,19 @@
           {:else if filteredRows.kind === 'artists'}
             {#each filteredRows.items.slice(0, visibleLimit) as row, i (row.artist)}
               <tr
-                class="row-hover cursor-pointer"
+                class="row-interactive cursor-pointer"
                 style="border-color: var(--border-hairline);"
                 onclick={() => onInspectArtist(row)}
               >
                 <td class="mono-num px-4 py-2.5" style="color: var(--text-muted);">{i + 1}</td>
-                <td class="px-4 py-2.5 font-medium" style="color: var(--text-primary);">{row.artist}</td>
+                <td class="px-4 py-2.5 font-medium" style="color: var(--text-primary);">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="row-label inline-block">{row.artist}</span>
+                    <span class="row-arrow inline-flex" style="color: var(--text-muted);">
+                      <ArrowUpRight class="h-3 w-3" />
+                    </span>
+                  </span>
+                </td>
                 <td class="mono-num px-4 py-2.5 text-right" style="color: var(--text-secondary);">
                   {row.tracks.size.toLocaleString()}
                 </td>

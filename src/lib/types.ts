@@ -119,23 +119,6 @@ export interface SessionInfo {
   topArtist: string;
 }
 
-export interface TodBucket {
-  name: string;
-  sub: string;
-  ms: number;
-  plays: number;
-  artists: Map<string, number>;
-  tracks: Map<string, number>;
-}
-
-export interface WeekSplitBucket {
-  ms: number;
-  plays: number;
-  artists: Map<string, number>;
-  tracks: Map<string, number>;
-  days: Set<string>;
-}
-
 export interface TrackStreakItem {
   track: string;
   artist: string;
@@ -247,12 +230,6 @@ export interface ComputedAnalytics {
   maxActiveStreak: number;
   maxQuietStreak: number;
   months: MonthStat[];
-  rhythm: DayStat[][]; // [7][24]
-  todBuckets: TodBucket[];
-  wkSplit: {
-    weekday: WeekSplitBucket;
-    weekend: WeekSplitBucket;
-  };
   tracksMap: Map<string, TrackStat>;
   artistsMap: Map<string, ArtistStat>;
   albumsMap: Map<string, AlbumStat>;

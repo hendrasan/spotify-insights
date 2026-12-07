@@ -20,7 +20,6 @@ import type {
   SessionInfo,
   StapleItem,
   TimezoneOption,
-  TodBucket,
   TrackStat,
   TrackStreakItem,
   YearSummary,
@@ -154,21 +153,7 @@ export function computeAnalytics(
   const albumsMap = new Map<string, AlbumStat>();
   const daysMap = new Map<string, DayStat>();
   const monthsMap = new Map<string, MonthStat>();
-  const rhythm: DayStat[][] = Array.from({ length: 7 }, () =>
-    Array.from({ length: 24 }, () => ({ ms: 0, plays: 0 })),
-  );
-
-  const todBuckets: TodBucket[] = [
-    { name: 'Morning', sub: '05:00 – 10:59', ms: 0, plays: 0, artists: new Map(), tracks: new Map() },
-    { name: 'Afternoon', sub: '11:00 – 16:59', ms: 0, plays: 0, artists: new Map(), tracks: new Map() },
-    { name: 'Evening', sub: '17:00 – 21:59', ms: 0, plays: 0, artists: new Map(), tracks: new Map() },
-    { name: 'Late Night', sub: '22:00 – 04:59', ms: 0, plays: 0, artists: new Map(), tracks: new Map() },
-  ];
-
-  const wkSplit = {
-    weekday: { ms: 0, plays: 0, artists: new Map<string, number>(), tracks: new Map<string, number>(), days: new Set<string>() },
-    weekend: { ms: 0, plays: 0, artists: new Map<string, number>(), tracks: new Map<string, number>(), days: new Set<string>() },
-  };
+  const hourlyTotals = new Array<number>(24).fill(0);
 
   const seenTracksGlobal = new Set<string>();
   const trackDaysMap = new Map<string, Set<string>>();
@@ -306,25 +291,8 @@ export function computeAnalytics(
       mObj.retPlays += 1;
     }
 
-    // Rhythm & Time of Day
-    rhythm[e.dow][e.hour].ms += e.ms;
-    rhythm[e.dow][e.hour].plays += 1;
-
-    const todIdx =
-      e.hour >= 5 && e.hour < 11 ? 0 : e.hour >= 11 && e.hour < 17 ? 1 : e.hour >= 17 && e.hour < 22 ? 2 : 3;
-    const tb = todBuckets[todIdx];
-    tb.ms += e.ms;
-    tb.plays += 1;
-    tb.artists.set(e.artist, (tb.artists.get(e.artist) ?? 0) + mVal);
-    tb.tracks.set(e.trackKey, (tb.tracks.get(e.trackKey) ?? 0) + mVal);
-
-    // Weekday vs Weekend
-    const wk = e.dow === 0 || e.dow === 6 ? wkSplit.weekend : wkSplit.weekday;
-    wk.ms += e.ms;
-    wk.plays += 1;
-    wk.days.add(e.dateKey);
-    wk.artists.set(e.artist, (wk.artists.get(e.artist) ?? 0) + mVal);
-    wk.tracks.set(e.trackKey, (wk.tracks.get(e.trackKey) ?? 0) + mVal);
+    // Hourly peak tracking
+    hourlyTotals[e.hour] += mVal;
 
     // Habit maps
     let tdSet = trackDaysMap.get(e.trackKey);
@@ -630,12 +598,8 @@ export function computeAnalytics(
   let peakHour = 0;
   let peakHVal = -1;
   for (let h = 0; h < 24; h++) {
-    let sum = 0;
-    for (let d = 0; d < 7; d++) {
-      sum += filters.metric === 'time' ? rhythm[d][h].ms : rhythm[d][h].plays;
-    }
-    if (sum > peakHVal) {
-      peakHVal = sum;
+    if (hourlyTotals[h] > peakHVal) {
+      peakHVal = hourlyTotals[h];
       peakHour = h;
     }
   }
@@ -659,9 +623,6 @@ export function computeAnalytics(
     maxActiveStreak,
     maxQuietStreak,
     months,
-    rhythm,
-    todBuckets,
-    wkSplit,
     tracksMap,
     artistsMap,
     albumsMap,
