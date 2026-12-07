@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { ChartConfiguration } from 'chart.js';
+  import { ArrowUpRight } from '@lucide/svelte';
   import Modal from './Modal.svelte';
   import ChartCanvas from './ChartCanvas.svelte';
   import { baseTooltipOptions, readChartTheme } from '../chart-theme';
   import { fmtHoursPrecise, fmtMetric, fmtMonthShort } from '../format';
-  import type { ArtistStat, ComputedAnalytics, MetricMode } from '../types';
+  import type { ArtistStat, ComputedAnalytics, MetricMode, TrackStat } from '../types';
 
   interface Props {
     artist: ArtistStat | null;
@@ -12,9 +13,10 @@
     metric: MetricMode;
     theme: 'light' | 'dark';
     onclose: () => void;
+    onInspectTrack?: (track: TrackStat) => void;
   }
 
-  let { artist, data, metric, theme, onclose }: Props = $props();
+  let { artist, data, metric, theme, onclose, onInspectTrack }: Props = $props();
 
   let sharePct = $derived(artist ? ((artist.ms / Math.max(1, data.totalMs)) * 100).toFixed(1) : '0.0');
 
@@ -143,23 +145,34 @@
 
       <div>
         <p class="mb-2 text-xs font-medium" style="color: var(--text-secondary);">Top tracks</p>
-        <div class="divide-y" style="border-color: var(--border-hairline);">
+        <div class="-mx-2 divide-y" style="border-color: var(--border-hairline);">
           {#each topTracks as t, i (t.trackKey)}
             {@const pct = ((metric === 'time' ? t.ms : t.plays) / maxTrackVal) * 100}
-            <div class="py-2 text-xs" style="border-color: var(--border-hairline);">
+            <button
+              type="button"
+              class="row-interactive block w-full cursor-pointer rounded-lg px-2 py-2 text-left text-xs"
+              style="border-color: var(--border-hairline);"
+              onclick={() => onInspectTrack?.(t)}
+            >
               <div class="flex items-baseline justify-between gap-3">
-                <span class="truncate font-medium" style="color: var(--text-primary);">
-                  <span class="mono-num mr-2" style="color: var(--text-muted);">{i + 1}</span>
-                  {t.track}
+                <span class="flex min-w-0 items-center gap-1.5 font-medium" style="color: var(--text-primary);">
+                  <span class="mono-num shrink-0" style="color: var(--text-muted);">{i + 1}</span>
+                  <span class="row-label truncate">{t.track}</span>
+                  <span class="row-arrow inline-flex shrink-0" style="color: var(--text-muted);">
+                    <ArrowUpRight class="h-3 w-3" />
+                  </span>
                 </span>
                 <span class="mono-num shrink-0 font-medium" style="color: var(--text-primary);">
                   {fmtMetric(t.ms, t.plays, metric)}
                 </span>
               </div>
               <div class="mt-1.5 ml-5 h-1 overflow-hidden rounded-full" style="background-color: var(--bg-subtle);">
-                <div class="h-full rounded-full" style="width: {pct.toFixed(1)}%; background-color: var(--accent);"></div>
+                <div
+                  class="row-bar h-full rounded-full"
+                  style="width: {pct.toFixed(1)}%; background-color: var(--accent);"
+                ></div>
               </div>
-            </div>
+            </button>
           {/each}
         </div>
       </div>

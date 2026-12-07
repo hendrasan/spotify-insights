@@ -10,6 +10,7 @@
     FilterState,
     ParsedFileSummary,
     RawStreamEvent,
+    TrackStat,
   } from './lib/types';
 
   import Toaster from './lib/components/Toaster.svelte';
@@ -19,6 +20,7 @@
   import DashboardHeader from './lib/components/DashboardHeader.svelte';
   import FilesModal from './lib/components/FilesModal.svelte';
   import ArtistModal from './lib/components/ArtistModal.svelte';
+  import TrackModal from './lib/components/TrackModal.svelte';
   import OverviewSection from './lib/components/sections/OverviewSection.svelte';
   import CalendarSection from './lib/components/sections/CalendarSection.svelte';
   import DiscoverySection from './lib/components/sections/DiscoverySection.svelte';
@@ -76,6 +78,7 @@
   let filesModalOpen = $state(false);
   let guideModalOpen = $state(false);
   let inspectedArtist = $state<ArtistStat | null>(null);
+  let inspectedTrack = $state<TrackStat | null>(null);
   let hintsDismissed = $state(false);
   let activeSection = $state('sec-overview');
   let dashDragging = $state(false);
@@ -104,10 +107,23 @@
     analytics ? `${analytics.firstEvent.dateKey} to ${analytics.lastEvent.dateKey}` : 'No matching plays',
   );
 
-  // Keep inspectedArtist fresh when filters change
+  // Keep inspectedArtist / inspectedTrack fresh when filters change
   let currentInspectedArtist = $derived(
     inspectedArtist && analytics ? (analytics.artistsMap.get(inspectedArtist.artist) ?? null) : null,
   );
+  let currentInspectedTrack = $derived(
+    inspectedTrack && analytics ? (analytics.tracksMap.get(inspectedTrack.trackKey) ?? null) : null,
+  );
+
+  function openArtist(artist: ArtistStat) {
+    inspectedTrack = null;
+    inspectedArtist = artist;
+  }
+
+  function openTrack(track: TrackStat) {
+    inspectedArtist = null;
+    inspectedTrack = track;
+  }
 
   // Scrollspy for sticky sub-navigation
   $effect(() => {
@@ -158,6 +174,7 @@
     loadedFiles = [];
     duplicatesRemoved = 0;
     inspectedArtist = null;
+    inspectedTrack = null;
     hintsDismissed = false;
     filters.year = 'all';
     toast.push('Archive cleared', { tone: 'neutral' });
@@ -433,7 +450,7 @@
           data={analytics}
           metric={filters.metric}
           skipSec={filters.skipSec}
-          onInspectArtist={(a) => (inspectedArtist = a)}
+          onInspectArtist={openArtist}
         />
 
         <CalendarSection
@@ -442,14 +459,15 @@
           selectedYear={filters.year}
           availableYears={availableYears.map((y) => y.year)}
           {theme}
-          onInspectArtist={(a) => (inspectedArtist = a)}
+          onInspectArtist={openArtist}
+          onInspectTrack={openTrack}
         />
 
         <DiscoverySection
           data={analytics}
           metric={filters.metric}
           {theme}
-          onInspectArtist={(a) => (inspectedArtist = a)}
+          onInspectArtist={openArtist}
         />
 
         <HabitsSection data={analytics} />
@@ -459,7 +477,8 @@
         <LeaderboardsSection
           data={analytics}
           metric={filters.metric}
-          onInspectArtist={(a) => (inspectedArtist = a)}
+          onInspectArtist={openArtist}
+          onInspectTrack={openTrack}
         />
       {:else}
         <div class="surface-card flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
@@ -515,6 +534,16 @@
     metric={filters.metric}
     {theme}
     onclose={() => (inspectedArtist = null)}
+    onInspectTrack={openTrack}
+  />
+
+  <TrackModal
+    track={currentInspectedTrack}
+    data={analytics}
+    metric={filters.metric}
+    {theme}
+    onclose={() => (inspectedTrack = null)}
+    onInspectArtist={openArtist}
   />
 {/if}
 

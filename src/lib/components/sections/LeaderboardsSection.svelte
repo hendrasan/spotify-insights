@@ -8,15 +8,17 @@
     LeaderboardSort,
     LeaderboardTab,
     MetricMode,
+    TrackStat,
   } from '../../types';
 
   interface Props {
     data: ComputedAnalytics;
     metric: MetricMode;
     onInspectArtist: (artist: ArtistStat) => void;
+    onInspectTrack: (track: TrackStat) => void;
   }
 
-  let { data, metric, onInspectArtist }: Props = $props();
+  let { data, metric, onInspectArtist, onInspectTrack }: Props = $props();
 
   const lbTabs: readonly { value: LeaderboardTab; label: string }[] = [
     { value: 'tracks', label: 'Tracks' },
@@ -228,10 +230,19 @@
             </tr>
           {:else if filteredRows.kind === 'tracks'}
             {#each filteredRows.items.slice(0, visibleLimit) as row, i (row.trackKey)}
-              <tr class="row-hover" style="border-color: var(--border-hairline);">
+              <tr
+                class="row-interactive cursor-pointer"
+                style="border-color: var(--border-hairline);"
+                onclick={() => onInspectTrack(row)}
+              >
                 <td class="mono-num px-4 py-2.5" style="color: var(--text-muted);">{i + 1}</td>
-                <td class="max-w-xs truncate px-4 py-2.5 font-medium" style="color: var(--text-primary);">
-                  {row.track}
+                <td class="max-w-xs px-4 py-2.5 font-medium" style="color: var(--text-primary);">
+                  <span class="flex items-center gap-1.5">
+                    <span class="row-label truncate">{row.track}</span>
+                    <span class="row-arrow inline-flex shrink-0" style="color: var(--text-muted);">
+                      <ArrowUpRight class="h-3 w-3" />
+                    </span>
+                  </span>
                 </td>
                 <td class="max-w-xs truncate px-4 py-2.5" style="color: var(--text-secondary);">
                   {row.artist}

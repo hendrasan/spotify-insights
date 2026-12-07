@@ -71,7 +71,12 @@ export interface TrackStat {
   ms: number;
   plays: number;
   done: number;
+  manualStarts: number;
+  shufflePlays: number;
+  firstDate: string;
+  lastDate: string;
   monthCounts: Map<string, number>;
+  monthMs: Map<string, number>;
   dates: string[];
 }
 
@@ -104,8 +109,8 @@ export interface MonthStat {
   m: number;
   ms: number;
   plays: number;
-  artists: Map<string, number>;
-  tracks: Map<string, number>;
+  artists: Map<string, DayStat>;
+  tracks: Map<string, DayStat>;
   newPlays: number;
   retPlays: number;
 }

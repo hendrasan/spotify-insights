@@ -85,7 +85,9 @@
 
     const datasets = top8.map((a, idx) => {
       const seriesData = data.months.map((m) => {
-        const ranked = Array.from(m.artists.entries()).sort((x, y) => y[1] - x[1]);
+        const ranked = Array.from(m.artists.entries()).sort((x, y) =>
+          metric === 'time' ? y[1].ms - x[1].ms : y[1].plays - x[1].plays,
+        );
         const pos = ranked.findIndex((r) => r[0] === a.artist);
         return pos >= 0 && pos < 10 ? pos + 1 : null;
       });

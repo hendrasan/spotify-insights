@@ -1,4 +1,4 @@
-import type { MetricMode } from './types';
+import type { DayStat, MetricMode } from './types';
 
 export const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -64,4 +64,26 @@ export function topFromMap(map: Map<string, number>): { key: string; val: number
     }
   }
   return { key: bestK, val: bestV };
+}
+
+export function topStatFromMap(
+  map: Map<string, DayStat>,
+  metric: MetricMode,
+): { key: string; ms: number; plays: number } {
+  let bestK = '—';
+  let bestMs = 0;
+  let bestPlays = 0;
+  let bestVal = -1;
+
+  for (const [k, stat] of map) {
+    const val = metric === 'time' ? stat.ms : stat.plays;
+    if (val > bestVal) {
+      bestVal = val;
+      bestK = k;
+      bestMs = stat.ms;
+      bestPlays = stat.plays;
+    }
+  }
+
+  return { key: bestK, ms: bestMs, plays: bestPlays };
 }

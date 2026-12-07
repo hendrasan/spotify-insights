@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { ChartConfiguration } from 'chart.js';
+  import { ArrowUpRight } from '@lucide/svelte';
   import ChartCanvas from '../ChartCanvas.svelte';
+  import SegmentedControl from '../SegmentedControl.svelte';
   import { baseTooltipOptions, readChartTheme } from '../../chart-theme';
   import {
     fmtDateNice,
@@ -8,9 +10,9 @@
     fmtMetric,
     fmtMonthShort,
     MONTH_NAMES,
-    topFromMap,
+    topStatFromMap,
   } from '../../format';
-  import type { ArtistStat, ComputedAnalytics, MetricMode } from '../../types';
+  import type { ArtistStat, ComputedAnalytics, MetricMode, TrackStat } from '../../types';
 
   interface Props {
     data: ComputedAnalytics;
@@ -19,9 +21,10 @@
     availableYears: string[];
     theme: 'light' | 'dark';
     onInspectArtist: (artist: ArtistStat) => void;
+    onInspectTrack: (track: TrackStat) => void;
   }
 
-  let { data, metric, selectedYear, availableYears, theme, onInspectArtist }: Props = $props();
+  let { data, metric, selectedYear, availableYears, theme, onInspectArtist, onInspectTrack }: Props = $props();
 
   // When viewing 'all' years, let user inspect a specific year on the 365-day calendar
   let calendarYear = $state<string>('');
@@ -35,6 +38,18 @@
 
   let hoveredDay = $state<string | null>(null);
   let showAllEras = $state(false);
+  let eraMode = $state<'artists' | 'tracks'>('artists');
+  let eraOrder = $state<'desc' | 'asc'>('desc');
+
+  const eraModeOptions: readonly { value: 'artists' | 'tracks'; label: string }[] = [
+    { value: 'artists', label: 'Top artists' },
+    { value: 'tracks', label: 'Top tracks' },
+  ];
+
+  const eraOrderOptions: readonly { value: 'desc' | 'asc'; label: string }[] = [
+    { value: 'desc', label: 'Newest' },
+    { value: 'asc', label: 'Oldest' },
+  ];
 
   // Build calendar cells for the effective year (Jan 1 -> Dec 31)
   let calendarModel = $derived.by(() => {
@@ -162,10 +177,53 @@
     };
   });
 
-  let visibleEras = $derived.by(() => {
-    // Newest months first if multi-year, chronological if single year (<=12)
-    const list = data.months.length > 12 ? [...data.months].reverse() : data.months;
-    return showAllEras ? list : list.slice(0, 12);
+  let eraTimeline = $derived.by(() => {
+    const ordered = eraOrder === 'desc' ? [...data.months].reverse() : data.months;
+
+    // Precompute leading artist or track for every month using exact per-item ms & plays
+    const allEntries = ordered.map((m) => {
+      if (eraMode === 'artists') {
+        const top = topStatFromMap(m.artists, metric);
+        const sharePct = Math.round(
+          ((metric === 'time' ? top.ms : top.plays) / Math.max(1, metric === 'time' ? m.ms : m.plays)) * 100,
+        );
+        return {
+          month: m,
+          primary: top.key,
+          secondary: `${sharePct}% of month · ${metric === 'time' ? `${top.plays.toLocaleString()} plays` : fmtDuration(top.ms)}`,
+          ms: top.ms,
+          plays: top.plays,
+          artistObj: data.artistsMap.get(top.key) ?? null,
+          trackObj: null as TrackStat | null,
+        };
+      }
+
+      const top = topStatFromMap(m.tracks, metric);
+      const [trackName, trackArtist] = top.key.split('|||');
+      return {
+        month: m,
+        primary: trackName ?? top.key,
+        secondary: trackArtist ?? '',
+        ms: top.ms,
+        plays: top.plays,
+        artistObj: null as ArtistStat | null,
+        trackObj: data.tracksMap.get(top.key) ?? null,
+      };
+    });
+
+    let maxVal = 1;
+    let peakMonthKey = '';
+    for (const entry of allEntries) {
+      const v = metric === 'time' ? entry.ms : entry.plays;
+      if (v > maxVal) {
+        maxVal = v;
+        peakMonthKey = entry.month.monthKey;
+      }
+    }
+
+    const items = showAllEras ? allEntries : allEntries.slice(0, 12);
+    const multiYear = new Set(items.map((e) => e.month.y)).size > 1;
+    return { items, maxVal, peakMonthKey, multiYear };
   });
 </script>
 
@@ -227,21 +285,21 @@
       </div>
     </div>
 
-    <div class="overflow-x-auto pb-1">
-      <div class="inline-block min-w-max">
+    <div class="overflow-x-auto py-1">
+      <div class="mx-auto w-fit">
         <!-- Month labels -->
         <div
-          class="mb-1.5 grid pl-7 text-[10px]"
-          style="grid-template-columns: repeat({calendarModel.totalCols}, 14px); color: var(--text-muted);"
+          class="mb-1.5 grid pl-8 text-[11px]"
+          style="grid-template-columns: repeat({calendarModel.totalCols}, 16px); color: var(--text-muted);"
         >
           {#each calendarModel.monthStarts as ms}
             <span style="grid-column: {ms.col + 1};">{ms.label}</span>
           {/each}
         </div>
 
-        <div class="flex items-start gap-2">
+        <div class="flex items-start gap-2.5">
           <!-- Day of week labels -->
-          <div class="grid h-[95px] grid-rows-7 items-center text-[10px]" style="color: var(--text-muted);">
+          <div class="grid h-[109px] w-5.5 grid-rows-7 items-center text-[10px]" style="color: var(--text-muted);">
             <span></span>
             <span>Mon</span>
             <span></span>
@@ -267,7 +325,7 @@
                   aria-label="{cell.dateKey}: {cell.plays} plays"
                 ></div>
               {:else}
-                <div class="h-[11px] w-[11px]"></div>
+                <div class="h-[13px] w-[13px]"></div>
               {/if}
             {/each}
           </div>
@@ -275,7 +333,7 @@
       </div>
     </div>
 
-    <div class="mt-3 flex h-5 items-center text-xs" style="color: var(--text-secondary);">
+    <div class="mt-3 flex h-5 items-center justify-center text-xs" style="color: var(--text-secondary);">
       {#if hoveredDayInfo}
         <span class="mono-num font-medium" style="color: var(--text-primary);">{hoveredDayInfo.label}</span>
         <span class="mx-2" style="color: var(--border-strong);">—</span>
@@ -301,65 +359,183 @@
     <ChartCanvas config={monthlyChartConfig} height="h-64" themeKey={theme} />
   </div>
 
-  <!-- Musical Eras -->
+  <!-- Musical Eras Vertical Timeline -->
   <div class="surface-card overflow-hidden">
     <div
-      class="flex items-center justify-between gap-2 px-5 py-3.5"
+      class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
       style="border-bottom: 1px solid var(--border-hairline);"
     >
       <div>
         <h3 class="text-sm font-medium" style="color: var(--text-primary);">Musical eras</h3>
-        <p class="text-xs" style="color: var(--text-muted);">Leading artist and track for each month</p>
+        <p class="text-xs" style="color: var(--text-muted);">
+          {#if eraMode === 'artists'}
+            Your #1 artist each month, sized by how much you listened to them
+          {:else}
+            Your #1 track each month, sized by how much you played it
+          {/if}
+        </p>
       </div>
-      {#if data.months.length > 12}
+      <div class="flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          options={eraModeOptions}
+          value={eraMode}
+          onchange={(v) => (eraMode = v)}
+          ariaLabel="Musical eras subject"
+        />
+        {#if data.months.length > 1}
+          <SegmentedControl
+            options={eraOrderOptions}
+            value={eraOrder}
+            onchange={(v) => (eraOrder = v)}
+            ariaLabel="Timeline order"
+          />
+        {/if}
+      </div>
+    </div>
+
+    <div class="py-2">
+      {#each eraTimeline.items as entry, idx (entry.month.monthKey)}
+        {@const m = entry.month}
+        {@const prev = idx > 0 ? eraTimeline.items[idx - 1].month : null}
+        {@const next = idx < eraTimeline.items.length - 1 ? eraTimeline.items[idx + 1].month : null}
+        {@const showYearHeader = eraTimeline.multiYear && (!prev || prev.y !== m.y)}
+        {@const endsBeforeYearHeader = eraTimeline.multiYear && next !== null && next.y !== m.y}
+        {@const isPeak = m.monthKey === eraTimeline.peakMonthKey && data.months.length > 1}
+        {@const pct = ((metric === 'time' ? entry.ms : entry.plays) / eraTimeline.maxVal) * 100}
+        {@const isFirst = idx === 0}
+        {@const isLast = idx === eraTimeline.items.length - 1}
+        {@const canInspect = eraMode === 'artists' ? entry.artistObj !== null : entry.trackObj !== null}
+
+        {#if showYearHeader}
+          <div
+            class="flex items-center gap-3 px-5 pt-3 pb-1.5"
+            class:pt-1.5={isFirst}
+          >
+            <span class="mono-num w-14 text-xs font-semibold" style="color: var(--text-primary);">
+              {m.y}
+            </span>
+            <div class="h-px flex-1" style="background-color: var(--border-hairline);"></div>
+          </div>
+        {/if}
+
         <button
           type="button"
-          class="pressable rounded-md px-2.5 py-1 text-xs font-medium row-hover"
+          class="era-row row-interactive relative flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left"
+          onclick={() => {
+            if (eraMode === 'artists' && entry.artistObj) {
+              onInspectArtist(entry.artistObj);
+            } else if (eraMode === 'tracks' && entry.trackObj) {
+              onInspectTrack(entry.trackObj);
+            }
+          }}
+          disabled={!canInspect}
+        >
+          <!-- Month label -->
+          <span class="mono-num w-14 shrink-0 text-xs" style="color: var(--text-muted);">
+            {MONTH_NAMES[m.m]}{!eraTimeline.multiYear ? ` ${String(m.y).slice(2)}` : ''}
+          </span>
+
+          <!-- Vertical timeline rail & node -->
+          <span class="relative flex w-4 shrink-0 self-stretch items-center justify-center" aria-hidden="true">
+            <span
+              class="absolute w-px"
+              style="
+                background-color: var(--border-strong);
+                top: {isFirst || showYearHeader ? '50%' : '-10px'};
+                bottom: {isLast || endsBeforeYearHeader ? '50%' : '-10px'};
+              "
+            ></span>
+            {#if isPeak}
+              <span
+                class="relative z-10 h-2.5 w-2.5 rounded-full"
+                style="background-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);"
+              ></span>
+            {:else}
+              <span
+                class="era-dot relative z-10 h-2 w-2 rounded-full"
+                style="background-color: var(--bg-surface); box-shadow: inset 0 0 0 1.5px var(--border-strong);"
+              ></span>
+            {/if}
+          </span>
+
+          <!-- Primary & secondary -->
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span
+                class="row-label truncate text-[13px] font-medium"
+                style="color: var(--text-primary);"
+                title={entry.primary}
+              >
+                {entry.primary}
+              </span>
+              {#if isPeak}
+                <span
+                  class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  style="background-color: var(--accent-soft); color: var(--accent);"
+                >
+                  Peak
+                </span>
+              {/if}
+            </div>
+            <p class="mt-0.5 truncate text-xs" style="color: var(--text-secondary);" title={entry.secondary}>
+              {entry.secondary}
+            </p>
+          </div>
+
+          <!-- Per-item volume bar + metric + arrow -->
+          <div class="flex shrink-0 items-center gap-3">
+            <div
+              class="hidden h-1.5 w-20 overflow-hidden rounded-full sm:block"
+              style="background-color: var(--bg-subtle);"
+            >
+              <div
+                class="row-bar h-full rounded-full"
+                style="width: {pct.toFixed(1)}%; background-color: {isPeak ? 'var(--accent)' : 'var(--text-muted)'};"
+              ></div>
+            </div>
+            <span
+              class="mono-num w-16 text-right text-xs font-medium"
+              style="color: {isPeak ? 'var(--accent)' : 'var(--text-secondary)'};"
+            >
+              {fmtMetric(entry.ms, entry.plays, metric)}
+            </span>
+            <span class="row-arrow inline-flex shrink-0" style="color: var(--text-muted);">
+              <ArrowUpRight class="h-3.5 w-3.5" />
+            </span>
+          </div>
+        </button>
+      {/each}
+    </div>
+
+    {#if data.months.length > 12}
+      <div
+        class="flex items-center justify-between px-5 py-3 text-xs"
+        style="border-top: 1px solid var(--border-hairline);"
+      >
+        <span class="mono-num" style="color: var(--text-muted);">
+          Showing {eraTimeline.items.length} of {data.months.length} months
+        </span>
+        <button
+          type="button"
+          class="pressable rounded-md px-2.5 py-1 font-medium row-hover"
           style="color: var(--accent);"
           onclick={() => (showAllEras = !showAllEras)}
         >
-          {showAllEras ? 'Show latest 12' : `Show all ${data.months.length} months`}
+          {showAllEras ? 'Show 12 months' : `Show all ${data.months.length} months`}
         </button>
-      {/if}
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-      {#each visibleEras as m (m.monthKey)}
-        {@const topA = topFromMap(m.artists).key}
-        {@const topT = topFromMap(m.tracks).key.split('|||')[0]}
-        {@const artistObj = data.artistsMap.get(topA)}
-        <div
-          class="p-4"
-          style="border-right: 1px solid var(--border-hairline); border-bottom: 1px solid var(--border-hairline);"
-        >
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="mono-num text-xs font-medium" style="color: var(--accent);">
-              {MONTH_NAMES[m.m]} {m.y}
-            </span>
-            <span class="mono-num text-[11px]" style="color: var(--text-muted);">
-              {fmtMetric(m.ms, m.plays, metric)}
-            </span>
-          </div>
-          {#if artistObj}
-            <button
-              type="button"
-              class="pressable mt-1.5 block max-w-full truncate text-left text-[13px] font-medium hover:underline"
-              style="color: var(--text-primary);"
-              title={topA}
-              onclick={() => onInspectArtist(artistObj)}
-            >
-              {topA}
-            </button>
-          {:else}
-            <p class="mt-1.5 truncate text-[13px] font-medium" style="color: var(--text-primary);" title={topA}>
-              {topA}
-            </p>
-          {/if}
-          <p class="mt-0.5 truncate text-xs" style="color: var(--text-secondary);" title={topT}>
-            {topT}
-          </p>
-        </div>
-      {/each}
-    </div>
+      </div>
+    {/if}
   </div>
 </section>
+
+<style>
+  .era-dot {
+    transition: box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .era-row:hover .era-dot {
+      box-shadow: inset 0 0 0 2px var(--accent) !important;
+    }
+  }
+</style>

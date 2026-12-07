@@ -214,15 +214,24 @@ export function computeAnalytics(
         ms: 0,
         plays: 0,
         done: 0,
+        manualStarts: 0,
+        shufflePlays: 0,
+        firstDate: e.dateKey,
+        lastDate: e.dateKey,
         monthCounts: new Map(),
+        monthMs: new Map(),
         dates: [],
       };
       tracksMap.set(e.trackKey, tObj);
     }
     tObj.ms += e.ms;
     tObj.plays += 1;
+    tObj.lastDate = e.dateKey;
     if (e.reasonEnd === 'trackdone') tObj.done += 1;
+    if (e.reasonStart === 'clickrow' || e.reasonStart === 'playbtn') tObj.manualStarts += 1;
+    if (e.shuffle) tObj.shufflePlays += 1;
     tObj.monthCounts.set(e.monthKey, (tObj.monthCounts.get(e.monthKey) ?? 0) + 1);
+    tObj.monthMs.set(e.monthKey, (tObj.monthMs.get(e.monthKey) ?? 0) + e.ms);
     tObj.dates.push(e.dateKey);
 
     // Artist aggregate
@@ -282,8 +291,20 @@ export function computeAnalytics(
     }
     mObj.ms += e.ms;
     mObj.plays += 1;
-    mObj.artists.set(e.artist, (mObj.artists.get(e.artist) ?? 0) + mVal);
-    mObj.tracks.set(e.trackKey, (mObj.tracks.get(e.trackKey) ?? 0) + mVal);
+    const mArtist = mObj.artists.get(e.artist);
+    if (mArtist) {
+      mArtist.ms += e.ms;
+      mArtist.plays += 1;
+    } else {
+      mObj.artists.set(e.artist, { ms: e.ms, plays: 1 });
+    }
+    const mTrack = mObj.tracks.get(e.trackKey);
+    if (mTrack) {
+      mTrack.ms += e.ms;
+      mTrack.plays += 1;
+    } else {
+      mObj.tracks.set(e.trackKey, { ms: e.ms, plays: 1 });
+    }
     if (!seenTracksGlobal.has(e.trackKey)) {
       seenTracksGlobal.add(e.trackKey);
       mObj.newPlays += 1;
