@@ -55,7 +55,7 @@ export function fmtMonthShort(y: number, m: number): string {
 }
 
 export function topFromMap(map: Map<string, number>): { key: string; val: number } {
-  let bestK = '—';
+  let bestK = '-';
   let bestV = -1;
   for (const [k, v] of map) {
     if (v > bestV) {
@@ -70,7 +70,7 @@ export function topStatFromMap(
   map: Map<string, DayStat>,
   metric: MetricMode,
 ): { key: string; ms: number; plays: number } {
-  let bestK = '—';
+  let bestK = '-';
   let bestMs = 0;
   let bestPlays = 0;
   let bestVal = -1;

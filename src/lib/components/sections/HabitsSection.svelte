@@ -169,7 +169,7 @@
         {/if}
       {:else if activeTab === 'flash'}
         <p class="mb-4 text-xs" style="color: var(--text-muted);">
-          Short-lived favorites — songs with at least 5 plays where 70% or more happened in a single month.
+          Short-lived favorites: songs with at least 5 plays where 70% or more happened in a single month.
         </p>
         {#if data.flashObsessions.length}
           <div class="grid grid-cols-1 gap-x-6 divide-y md:grid-cols-2" style="border-color: var(--border-hairline);">

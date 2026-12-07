@@ -335,8 +335,8 @@
 
     <div class="mt-3 flex h-5 items-center justify-center text-xs" style="color: var(--text-secondary);">
       {#if hoveredDayInfo}
-        <span class="mono-num font-medium" style="color: var(--text-primary);">{hoveredDayInfo.label}</span>
-        <span class="mx-2" style="color: var(--border-strong);">—</span>
+        <span class="mono-num font-medium" style="color: var(--text-primary);">{hoveredDayInfo.label}:</span>
+        <span class="mx-1"></span>
         {#if hoveredDayInfo.plays > 0}
           <span class="mono-num">{fmtDuration(hoveredDayInfo.ms)} ({hoveredDayInfo.plays.toLocaleString()} plays)</span>
         {:else}

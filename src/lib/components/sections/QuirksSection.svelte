@@ -28,36 +28,38 @@
           Songs you most often start or end a sitting with (30+ min gap between sessions)
         </p>
       </div>
-      <div class="space-y-4 p-4 text-xs">
+      <div class="space-y-5 p-4 text-xs">
         <div>
-          <p class="mb-1.5 text-[11px] font-medium" style="color: var(--accent);">Top openers</p>
+          <p class="mb-1.5 text-xs font-semibold" style="color: var(--text-primary);">Top openers</p>
           <div class="divide-y" style="border-color: var(--border-hairline);">
             {#each data.openers as item}
               <div
-                class="flex items-baseline justify-between gap-2 py-1.5"
+                class="flex items-center justify-between gap-3 py-2"
                 style="border-color: var(--border-hairline);"
               >
-                <span class="truncate" style="color: var(--text-primary);">
-                  {item.track} <span style="color: var(--text-muted);">— {item.artist}</span>
-                </span>
-                <span class="mono-num shrink-0 font-medium" style="color: var(--accent);">{item.count}×</span>
+                <div class="min-w-0">
+                  <p class="truncate font-medium" style="color: var(--text-primary);">{item.track}</p>
+                  <p class="truncate text-[11px]" style="color: var(--text-muted);">{item.artist}</p>
+                </div>
+                <span class="mono-num shrink-0 font-medium" style="color: var(--text-primary);">{item.count}×</span>
               </div>
             {/each}
           </div>
         </div>
 
         <div>
-          <p class="mb-1.5 text-[11px] font-medium" style="color: var(--text-muted);">Top closers</p>
+          <p class="mb-1.5 text-xs font-semibold" style="color: var(--text-primary);">Top closers</p>
           <div class="divide-y" style="border-color: var(--border-hairline);">
             {#each data.closers as item}
               <div
-                class="flex items-baseline justify-between gap-2 py-1.5"
+                class="flex items-center justify-between gap-3 py-2"
                 style="border-color: var(--border-hairline);"
               >
-                <span class="truncate" style="color: var(--text-primary);">
-                  {item.track} <span style="color: var(--text-muted);">— {item.artist}</span>
-                </span>
-                <span class="mono-num shrink-0 font-medium" style="color: var(--text-secondary);">{item.count}×</span>
+                <div class="min-w-0">
+                  <p class="truncate font-medium" style="color: var(--text-primary);">{item.track}</p>
+                  <p class="truncate text-[11px]" style="color: var(--text-muted);">{item.artist}</p>
+                </div>
+                <span class="mono-num shrink-0 font-medium" style="color: var(--text-primary);">{item.count}×</span>
               </div>
             {/each}
           </div>

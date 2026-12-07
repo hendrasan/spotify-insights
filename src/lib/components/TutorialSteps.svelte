@@ -18,7 +18,7 @@
     {
       title: 'Confirm by email',
       isPrivacyStep: false,
-      detail: 'Open Spotify’s confirmation email and click Confirm — export preparation only begins after confirmation.',
+      detail: 'Open Spotify’s confirmation email and click Confirm. Export preparation only begins after confirmation.',
     },
     {
       title: 'Wait for the archive email',
@@ -28,7 +28,7 @@
     {
       title: 'Unzip and upload here',
       isPrivacyStep: false,
-      detail: 'Drop the unzipped folder or select your Streaming_History_Audio_*.json files — including split parts like 2026_1.json.',
+      detail: 'Drop the unzipped folder or select your Streaming_History_Audio_*.json files, including split parts like 2026_1.json.',
     },
   ];
 </script>
