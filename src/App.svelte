@@ -1,0 +1,541 @@
+<script lang="ts">
+  import { AlertTriangle, Plus, Upload } from '@lucide/svelte';
+  import ParseWorker from './lib/parser.worker?worker';
+  import type { ParseWorkerMessage, ParseWorkerRequest } from './lib/parser.worker';
+  import { computeAnalytics, extractAvailableYears, mergeAndDedupeEvents } from './lib/analytics';
+  import { analyzeSplitFileHints, extractFilesFromDataTransfer } from './lib/file-utils';
+  import { toast } from './lib/toast.svelte';
+  import type {
+    ArtistStat,
+    FilterState,
+    ParsedFileSummary,
+    RawStreamEvent,
+  } from './lib/types';
+
+  import Toaster from './lib/components/Toaster.svelte';
+  import Modal from './lib/components/Modal.svelte';
+  import TutorialSteps from './lib/components/TutorialSteps.svelte';
+  import LandingScreen from './lib/components/LandingScreen.svelte';
+  import DashboardHeader from './lib/components/DashboardHeader.svelte';
+  import FilesModal from './lib/components/FilesModal.svelte';
+  import ArtistModal from './lib/components/ArtistModal.svelte';
+  import OverviewSection from './lib/components/sections/OverviewSection.svelte';
+  import CalendarSection from './lib/components/sections/CalendarSection.svelte';
+  import RoutineSection from './lib/components/sections/RoutineSection.svelte';
+  import DiscoverySection from './lib/components/sections/DiscoverySection.svelte';
+  import HabitsSection from './lib/components/sections/HabitsSection.svelte';
+  import QuirksSection from './lib/components/sections/QuirksSection.svelte';
+  import LeaderboardsSection from './lib/components/sections/LeaderboardsSection.svelte';
+
+  // Theme state (persisted, defaults to crisp editorial light)
+  let theme = $state<'light' | 'dark'>(
+    typeof localStorage !== 'undefined' && localStorage.getItem('ln-theme') === 'dark' ? 'dark' : 'light',
+  );
+
+  $effect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('ln-theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  });
+
+  function toggleTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark';
+  }
+
+  // Archive data state
+  let rawEvents = $state<RawStreamEvent[]>([]);
+  let loadedFiles = $state<ParsedFileSummary[]>([]);
+  let duplicatesRemoved = $state(0);
+
+  // Filter state
+  let filters = $state<FilterState>({
+    year: 'all',
+    tz: 'local',
+    skipSec: 30,
+    mode: 'all',
+    metric: 'time',
+  });
+
+  // UI state
+  let parsing = $state<{
+    active: boolean;
+    fileIndex: number;
+    totalFiles: number;
+    fileName: string;
+    parsedRows: number;
+  }>({
+    active: false,
+    fileIndex: 0,
+    totalFiles: 0,
+    fileName: '',
+    parsedRows: 0,
+  });
+
+  let filesModalOpen = $state(false);
+  let guideModalOpen = $state(false);
+  let inspectedArtist = $state<ArtistStat | null>(null);
+  let hintsDismissed = $state(false);
+  let activeSection = $state('sec-overview');
+  let dashDragging = $state(false);
+  let dashDragDepth = 0;
+
+  let fileInputEl: HTMLInputElement | null = $state(null);
+  let folderInputEl: HTMLInputElement | null = $state(null);
+  let pendingAppend = false;
+
+  // Derived analytics
+  let availableYears = $derived(extractAvailableYears(rawEvents, filters.tz, filters.skipSec));
+
+  // Reset year filter to 'all' if current year no longer exists in archive
+  $effect(() => {
+    if (filters.year !== 'all' && availableYears.length > 0) {
+      const exists = availableYears.some((y) => y.year === filters.year);
+      if (!exists) filters.year = 'all';
+    }
+  });
+
+  let analytics = $derived(rawEvents.length > 0 ? computeAnalytics(rawEvents, filters) : null);
+  let splitHints = $derived(analyzeSplitFileHints(loadedFiles));
+  let includedFileCount = $derived(loadedFiles.filter((f) => f.included).length);
+
+  let dateRangeLabel = $derived(
+    analytics ? `${analytics.firstEvent.dateKey} to ${analytics.lastEvent.dateKey}` : 'No matching plays',
+  );
+
+  // Keep inspectedArtist fresh when filters change
+  let currentInspectedArtist = $derived(
+    inspectedArtist && analytics ? (analytics.artistsMap.get(inspectedArtist.artist) ?? null) : null,
+  );
+
+  // Scrollspy for sticky sub-navigation
+  $effect(() => {
+    if (rawEvents.length === 0) return;
+    const ids = [
+      'sec-overview',
+      'sec-calendar',
+      'sec-routine',
+      'sec-discovery',
+      'sec-habits',
+      'sec-quirks',
+      'sec-leaderboards',
+    ];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            activeSection = entry.target.id;
+          }
+        }
+      },
+      { rootMargin: '-20% 0px -68% 0px', threshold: 0 },
+    );
+
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  });
+
+  function updateFilter<K extends keyof FilterState>(key: K, val: FilterState[K]) {
+    filters[key] = val;
+  }
+
+  function openFilePicker(append: boolean) {
+    pendingAppend = append;
+    fileInputEl?.click();
+  }
+
+  function openFolderPicker(append: boolean) {
+    pendingAppend = append;
+    folderInputEl?.click();
+  }
+
+  function clearArchive() {
+    rawEvents = [];
+    loadedFiles = [];
+    duplicatesRemoved = 0;
+    inspectedArtist = null;
+    hintsDismissed = false;
+    filters.year = 'all';
+    toast.push('Archive cleared', { tone: 'neutral' });
+  }
+
+  function ingestFiles(files: File[], append: boolean) {
+    if (!files.length) return;
+
+    parsing = {
+      active: true,
+      fileIndex: 0,
+      totalFiles: files.length,
+      fileName: files[0].name,
+      parsedRows: 0,
+    };
+
+    const worker = new ParseWorker();
+    const request: ParseWorkerRequest = { files, includeVideo: false };
+
+    worker.onmessage = (e: MessageEvent<ParseWorkerMessage>) => {
+      const msg = e.data;
+      if (msg.type === 'progress') {
+        parsing = {
+          active: true,
+          fileIndex: msg.fileIndex,
+          totalFiles: msg.totalFiles,
+          fileName: msg.fileName,
+          parsedRows: msg.parsedRows,
+        };
+      } else if (msg.type === 'done') {
+        worker.terminate();
+        parsing.active = false;
+        hintsDismissed = false;
+
+        if (append && rawEvents.length > 0) {
+          const merged = mergeAndDedupeEvents(rawEvents, msg.events);
+          rawEvents = merged.events;
+
+          const existingById = new Map(loadedFiles.map((f) => [f.id, f]));
+          for (const f of msg.fileSummaries) {
+            existingById.set(f.id, f);
+          }
+          loadedFiles = Array.from(existingById.values());
+          duplicatesRemoved += msg.duplicatesRemoved + merged.duplicatesRemoved;
+
+          const addedCount = msg.fileSummaries.filter((f) => f.included).length;
+          toast.push(`Merged ${addedCount} audio file${addedCount === 1 ? '' : 's'}`, {
+            description: `${rawEvents.length.toLocaleString()} total music streams loaded.`,
+            tone: 'success',
+          });
+        } else {
+          rawEvents = msg.events;
+          loadedFiles = msg.fileSummaries;
+          duplicatesRemoved = msg.duplicatesRemoved;
+          filters.year = 'all';
+
+          const audioCount = msg.fileSummaries.filter((f) => f.included).length;
+          const extra =
+            msg.skippedVideoCount > 0 ? ` (${msg.skippedVideoCount} video files skipped)` : '';
+          toast.push(
+            `Loaded ${msg.events.length.toLocaleString()} streams from ${audioCount} file${audioCount === 1 ? '' : 's'}`,
+            { description: extra ? extra.trim() : undefined, tone: 'success' },
+          );
+        }
+      } else if (msg.type === 'error') {
+        worker.terminate();
+        parsing.active = false;
+        toast.push('Could not read archive', { description: msg.message, tone: 'error', durationMs: 6500 });
+      }
+    };
+
+    worker.onerror = () => {
+      worker.terminate();
+      parsing.active = false;
+      toast.push('Unexpected error while parsing files', { tone: 'error' });
+    };
+
+    worker.postMessage(request);
+  }
+
+  function handleInputChange(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (files.length) ingestFiles(files, pendingAppend);
+  }
+
+  // Dashboard-wide drag-and-drop to quickly add more files (e.g. 2021_1.json)
+  function handleDashDragEnter(e: DragEvent) {
+    if (rawEvents.length === 0) return;
+    e.preventDefault();
+    dashDragDepth++;
+    dashDragging = true;
+  }
+
+  function handleDashDragOver(e: DragEvent) {
+    if (rawEvents.length === 0) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  }
+
+  function handleDashDragLeave(e: DragEvent) {
+    if (rawEvents.length === 0) return;
+    e.preventDefault();
+    dashDragDepth = Math.max(0, dashDragDepth - 1);
+    if (dashDragDepth === 0) dashDragging = false;
+  }
+
+  async function handleDashDrop(e: DragEvent) {
+    if (rawEvents.length === 0) return;
+    e.preventDefault();
+    dashDragDepth = 0;
+    dashDragging = false;
+    if (!e.dataTransfer) return;
+    const files = await extractFilesFromDataTransfer(e.dataTransfer);
+    if (files.length) ingestFiles(files, true);
+  }
+</script>
+
+<!-- Hidden File & Folder Pickers -->
+<input
+  bind:this={fileInputEl}
+  type="file"
+  accept=".json,application/json"
+  multiple
+  class="hidden"
+  onchange={handleInputChange}
+/>
+<input
+  bind:this={folderInputEl}
+  type="file"
+  multiple
+  webkitdirectory
+  class="hidden"
+  onchange={handleInputChange}
+/>
+
+<!-- Parsing Progress Overlay -->
+{#if parsing.active}
+  <div
+    class="fixed inset-0 z-[90] flex items-center justify-center p-4"
+    style="background-color: rgba(0,0,0,0.35); backdrop-filter: blur(4px);"
+  >
+    <div
+      class="w-full max-w-sm rounded-2xl p-5"
+      style="background-color: var(--bg-surface); box-shadow: var(--shadow-modal);"
+    >
+      <div class="flex items-center gap-3">
+        <span
+          class="spinner h-4 w-4 shrink-0 rounded-full border-2"
+          style="border-color: var(--border-strong); border-top-color: var(--accent);"
+        ></span>
+        <div class="min-w-0 flex-1">
+          <p class="text-[13px] font-medium" style="color: var(--text-primary);">
+            Reading archive ({parsing.fileIndex}/{parsing.totalFiles})
+          </p>
+          <p class="mono-num truncate text-xs" style="color: var(--text-muted);">
+            {parsing.fileName}
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-4 h-1.5 w-full overflow-hidden rounded-full" style="background-color: var(--bg-subtle);">
+        <div
+          class="h-full rounded-full"
+          style="width: {parsing.totalFiles > 0 ? Math.round((parsing.fileIndex / parsing.totalFiles) * 100) : 10}%; background-color: var(--accent); transition: width 180ms linear;"
+        ></div>
+      </div>
+
+      <div class="mt-2.5 flex items-center justify-between text-[11px]" style="color: var(--text-muted);">
+        <span>100% local in-browser worker</span>
+        {#if parsing.parsedRows > 0}
+          <span class="mono-num">{parsing.parsedRows.toLocaleString()} streams</span>
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Dashboard Drop Overlay (append files by dropping anywhere) -->
+{#if dashDragging}
+  <div
+    class="pointer-events-none fixed inset-0 z-[80] flex items-center justify-center p-6"
+    style="background-color: rgba(0,0,0,0.32); backdrop-filter: blur(3px);"
+  >
+    <div
+      class="flex flex-col items-center gap-2 rounded-2xl px-8 py-7 text-center"
+      style="background-color: var(--bg-surface); box-shadow: var(--shadow-modal); border: 1.5px dashed var(--accent);"
+    >
+      <Upload class="h-5 w-5" style="color: var(--accent);" />
+      <p class="text-sm font-medium" style="color: var(--text-primary);">
+        Drop to merge files into your archive
+      </p>
+      <p class="text-xs" style="color: var(--text-secondary);">
+        Duplicates are removed automatically.
+      </p>
+    </div>
+  </div>
+{/if}
+
+{#if rawEvents.length === 0}
+  <LandingScreen
+    {theme}
+    onToggleTheme={toggleTheme}
+    onFilesSelected={(files) => ingestFiles(files, false)}
+    onOpenFilePicker={() => openFilePicker(false)}
+    onOpenFolderPicker={() => openFolderPicker(false)}
+  />
+{:else}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="min-h-screen pb-20"
+    ondragenter={handleDashDragEnter}
+    ondragover={handleDashDragOver}
+    ondragleave={handleDashDragLeave}
+    ondrop={handleDashDrop}
+  >
+    <DashboardHeader
+      {filters}
+      {availableYears}
+      {dateRangeLabel}
+      excludedSkips={analytics?.excludedSkips ?? 0}
+      loadedFileCount={includedFileCount}
+      hasSplitHints={splitHints.length > 0}
+      {activeSection}
+      {theme}
+      onFilterChange={updateFilter}
+      onOpenFiles={() => (filesModalOpen = true)}
+      onOpenGuide={() => (guideModalOpen = true)}
+      onToggleTheme={toggleTheme}
+    />
+
+    <main class="mx-auto max-w-6xl space-y-12 px-4 pt-7 sm:px-6">
+      <!-- Split-file advisory banner if a year looks partial -->
+      {#if splitHints.length > 0 && !hintsDismissed}
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs"
+          style="background-color: var(--warning-bg); box-shadow: inset 0 0 0 1px var(--warning-border); color: var(--warning-ink);"
+        >
+          <div class="flex items-start gap-2.5 min-w-0">
+            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+            <div class="space-y-0.5">
+              <p class="font-medium">
+                {splitHints.length === 1 ? 'Possible split-year file missing' : `${splitHints.length} years may have additional split parts`}
+              </p>
+              <p class="opacity-90">{splitHints[0].message}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              class="pressable inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium"
+              style="background-color: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-card);"
+              onclick={() => openFilePicker(true)}
+            >
+              <Plus class="h-3.5 w-3.5" />
+              Add files
+            </button>
+            <button
+              type="button"
+              class="pressable rounded-lg px-2 py-1.5 font-medium opacity-80 hover:opacity-100"
+              onclick={() => (hintsDismissed = true)}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      {/if}
+
+      {#if analytics}
+        <OverviewSection
+          data={analytics}
+          metric={filters.metric}
+          skipSec={filters.skipSec}
+          onInspectArtist={(a) => (inspectedArtist = a)}
+        />
+
+        <CalendarSection
+          data={analytics}
+          metric={filters.metric}
+          selectedYear={filters.year}
+          availableYears={availableYears.map((y) => y.year)}
+          {theme}
+          onInspectArtist={(a) => (inspectedArtist = a)}
+        />
+
+        <RoutineSection
+          data={analytics}
+          metric={filters.metric}
+          onInspectArtist={(a) => (inspectedArtist = a)}
+        />
+
+        <DiscoverySection
+          data={analytics}
+          metric={filters.metric}
+          {theme}
+          onInspectArtist={(a) => (inspectedArtist = a)}
+        />
+
+        <HabitsSection data={analytics} />
+
+        <QuirksSection data={analytics} {theme} />
+
+        <LeaderboardsSection
+          data={analytics}
+          metric={filters.metric}
+          onInspectArtist={(a) => (inspectedArtist = a)}
+        />
+      {:else}
+        <div class="surface-card flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+          <p class="text-sm font-medium" style="color: var(--text-primary);">No plays match the current filters</p>
+          <p class="text-xs" style="color: var(--text-secondary);">
+            Try relaxing the skip threshold or switching playback mode back to all modes.
+          </p>
+          <button
+            type="button"
+            class="pressable mt-2 rounded-lg px-3.5 py-1.5 text-xs font-medium"
+            style="background-color: var(--text-primary); color: var(--bg-page);"
+            onclick={() => {
+              filters.mode = 'all';
+              filters.skipSec = 30;
+              filters.year = 'all';
+            }}
+          >
+            Reset filters
+          </button>
+        </div>
+      {/if}
+    </main>
+  </div>
+{/if}
+
+<!-- Modals -->
+<FilesModal
+  open={filesModalOpen}
+  files={loadedFiles}
+  hints={splitHints}
+  totalRawEvents={rawEvents.length}
+  {duplicatesRemoved}
+  onclose={() => (filesModalOpen = false)}
+  onAddFiles={() => openFilePicker(true)}
+  onAddFolder={() => openFolderPicker(true)}
+  onClearAll={clearArchive}
+/>
+
+<Modal
+  open={guideModalOpen}
+  title="How to get your Spotify archive"
+  subtitle="Request your Extended Streaming History from Spotify Privacy"
+  maxWidth="max-w-2xl"
+  onclose={() => (guideModalOpen = false)}
+>
+  <TutorialSteps />
+</Modal>
+
+{#if analytics}
+  <ArtistModal
+    artist={currentInspectedArtist}
+    data={analytics}
+    metric={filters.metric}
+    {theme}
+    onclose={() => (inspectedArtist = null)}
+  />
+{/if}
+
+<Toaster />
+
+<style>
+  .spinner {
+    animation: spin 620ms linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>
