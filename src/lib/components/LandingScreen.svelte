@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderOpen, FileJson, ChevronDown, Sun, Moon, ShieldCheck } from '@lucide/svelte';
+  import { FolderOpen, FileJson, ChevronDown, Sun, Moon, ShieldCheck, CircleHelp } from '@lucide/svelte';
   import { extractFilesFromDataTransfer } from '../file-utils';
   import TutorialSteps from './TutorialSteps.svelte';
 
@@ -82,11 +82,11 @@
           class="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl"
           style="color: var(--text-primary);"
         >
-          Your Spotify archive, read locally.
+          Your Spotify Insights, Unwrapped.
         </h1>
         <p class="text-[15px] leading-relaxed" style="color: var(--text-secondary);">
-          Drop your Extended Streaming History folder or JSON files to explore streaks, listening rhythms, eras, and
-          deep habits across one year or your entire archive.
+          Upload your Spotify Extended Streaming History to see your streaks, monthly favorites, listening habits, and
+          top tracks — for one year or all time.
         </p>
       </div>
 
@@ -143,7 +143,7 @@
         >
           <span class="inline-flex items-center gap-1.5">
             <ShieldCheck class="h-3.5 w-3.5" style="color: var(--accent);" />
-            100% in-browser, zero uploads
+            Parsed locally in your browser. Nothing leaves your device.
           </span>
           <span>Non-music &amp; duplicate rows filtered automatically</span>
         </div>
@@ -153,18 +153,27 @@
       <div class="surface-card overflow-hidden">
         <button
           type="button"
-          class="row-interactive flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-3.5 text-left"
+          class="row-interactive flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left sm:px-6 sm:py-5"
           aria-expanded={tutorialOpen}
           onclick={() => (tutorialOpen = !tutorialOpen)}
         >
-          <div>
-            <p class="text-[13px] font-medium" style="color: var(--text-primary);">
-              Need to request your Spotify Extended Streaming History?
-            </p>
-            <p class="text-xs" style="color: var(--text-muted);">
-              Six steps to download your full JSON archive from Spotify Privacy
-            </p>
+          <div class="flex items-start gap-3.5 min-w-0">
+            <span
+              class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+              style="background-color: var(--accent-soft); color: var(--accent);"
+            >
+              <CircleHelp class="h-4 w-4" />
+            </span>
+            <div class="min-w-0">
+              <p class="text-[15px] font-semibold tracking-tight" style="color: var(--text-primary);">
+                How to get your Spotify Extended Streaming History
+              </p>
+              <p class="mt-0.5 text-[13px]" style="color: var(--text-secondary);">
+                Don’t have your files yet? Follow these 6 steps to download your archive from Spotify.
+              </p>
+            </div>
           </div>
+
           <span
             class="chevron inline-flex shrink-0"
             style="color: var(--text-muted); transform: rotate({tutorialOpen ? 180 : 0}deg);"
@@ -180,7 +189,7 @@
           inert={!tutorialOpen}
         >
           <div class="accordion-inner">
-            <div class="px-5 pt-3.5 pb-5" style="border-top: 1px solid var(--border-hairline);">
+            <div class="px-5 pt-4 pb-5 sm:px-6" style="border-top: 1px solid var(--border-hairline);">
               <TutorialSteps />
             </div>
           </div>

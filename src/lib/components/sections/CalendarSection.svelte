@@ -234,7 +234,7 @@
         Calendar &amp; monthly evolution
       </h2>
       <p class="text-[13px]" style="color: var(--text-secondary);">
-        Daily listening intensity, active and quiet streaks, monthly trajectory, and musical eras.
+        Daily listening intensity, active and quiet streaks, monthly trajectory, and your top artist and song each month.
       </p>
     </div>
 
@@ -366,12 +366,12 @@
       style="border-bottom: 1px solid var(--border-hairline);"
     >
       <div>
-        <h3 class="text-sm font-medium" style="color: var(--text-primary);">Musical eras</h3>
+        <h3 class="text-sm font-medium" style="color: var(--text-primary);">Artist &amp; Song of the month</h3>
         <p class="text-xs" style="color: var(--text-muted);">
           {#if eraMode === 'artists'}
             Your #1 artist each month, sized by how much you listened to them
           {:else}
-            Your #1 track each month, sized by how much you played it
+            Your #1 song each month, sized by how much you played it
           {/if}
         </p>
       </div>
@@ -380,7 +380,7 @@
           options={eraModeOptions}
           value={eraMode}
           onchange={(v) => (eraMode = v)}
-          ariaLabel="Musical eras subject"
+          ariaLabel="Artist or song of the month"
         />
         {#if data.months.length > 1}
           <SegmentedControl

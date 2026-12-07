@@ -46,7 +46,7 @@
 
   const navItems = [
     { id: 'sec-overview', label: 'Overview' },
-    { id: 'sec-calendar', label: 'Calendar & eras' },
+    { id: 'sec-calendar', label: 'Calendar & monthly' },
     { id: 'sec-discovery', label: 'Discovery' },
     { id: 'sec-habits', label: 'Deep habits' },
     { id: 'sec-quirks', label: 'Session quirks' },
