@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderOpen, FileJson, ChevronDown, Sun, Moon, ShieldCheck, CircleHelp } from '@lucide/svelte';
+  import { FolderOpen, FileJson, ChevronDown, Sun, Moon, ShieldCheck, CircleHelp, Eye, ArrowRight } from '@lucide/svelte';
   import { extractFilesFromDataTransfer } from '../file-utils';
   import TutorialSteps from './TutorialSteps.svelte';
 
@@ -9,9 +9,10 @@
     onFilesSelected: (files: File[]) => void;
     onOpenFilePicker: () => void;
     onOpenFolderPicker: () => void;
+    onLoadSample: () => void;
   }
 
-  let { theme, onToggleTheme, onFilesSelected, onOpenFilePicker, onOpenFolderPicker }: Props = $props();
+  let { theme, onToggleTheme, onFilesSelected, onOpenFilePicker, onOpenFolderPicker, onLoadSample }: Props = $props();
 
   let dragging = $state(false);
   let dragDepth = 0;
@@ -86,7 +87,7 @@
         </h1>
         <p class="text-[15px] leading-relaxed" style="color: var(--text-secondary);">
           Upload your Spotify Extended Streaming History to see your streaks, monthly favorites, listening habits, and
-          top tracks — for one year or all time.
+          top tracks, for one year or all time.
         </p>
       </div>
 
@@ -138,14 +139,27 @@
         </div>
 
         <div
-          class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-xs"
+          class="mt-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 pt-4 text-xs"
           style="border-top: 1px solid var(--border-hairline); color: var(--text-muted);"
         >
           <span class="inline-flex items-center gap-1.5">
-            <ShieldCheck class="h-3.5 w-3.5" style="color: var(--accent);" />
+            <ShieldCheck class="h-3.5 w-3.5 shrink-0" style="color: var(--accent);" />
             Parsed locally in your browser. Nothing leaves your device.
           </span>
-          <span>Non-music &amp; duplicate rows filtered automatically</span>
+
+          <button
+            type="button"
+            class="pressable group inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 font-medium row-hover"
+            style="color: var(--text-primary);"
+            onclick={onLoadSample}
+          >
+            <Eye class="h-3.5 w-3.5" style="color: var(--accent);" />
+            <span>Preview sample report</span>
+            <ArrowRight
+              class="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+              style="color: var(--text-muted);"
+            />
+          </button>
         </div>
       </div>
 

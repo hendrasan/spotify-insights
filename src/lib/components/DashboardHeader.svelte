@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderKanban, HelpCircle, Sun, Moon, AlertTriangle } from '@lucide/svelte';
+  import { FolderKanban, HelpCircle, Sun, Moon, AlertTriangle, Eye } from '@lucide/svelte';
   import SegmentedControl from './SegmentedControl.svelte';
   import type {
     FilterState,
@@ -16,10 +16,12 @@
     excludedSkips: number;
     loadedFileCount: number;
     hasSplitHints: boolean;
+    isSampleMode: boolean;
     activeSection: string;
     theme: 'light' | 'dark';
     onFilterChange: <K extends keyof FilterState>(key: K, val: FilterState[K]) => void;
     onOpenFiles: () => void;
+    onUploadOwn: () => void;
     onOpenGuide: () => void;
     onToggleTheme: () => void;
   }
@@ -31,10 +33,12 @@
     excludedSkips,
     loadedFileCount,
     hasSplitHints,
+    isSampleMode,
     activeSection,
     theme,
     onFilterChange,
     onOpenFiles,
+    onUploadOwn,
     onOpenGuide,
     onToggleTheme,
   }: Props = $props();
@@ -159,19 +163,31 @@
           ariaLabel="Primary metric"
         />
 
-        <button
-          type="button"
-          class="pressable row-hover relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
-          style="background-color: var(--bg-surface); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-hairline);"
-          onclick={onOpenFiles}
-        >
-          {#if hasSplitHints}
-            <AlertTriangle class="h-3.5 w-3.5" style="color: var(--warning-ink);" />
-          {:else}
-            <FolderKanban class="h-3.5 w-3.5" style="color: var(--text-muted);" />
-          {/if}
-          <span class="mono-num">{loadedFileCount} file{loadedFileCount === 1 ? '' : 's'}</span>
-        </button>
+        {#if isSampleMode}
+          <button
+            type="button"
+            class="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
+            style="background-color: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-border);"
+            onclick={onUploadOwn}
+          >
+            <Eye class="h-3.5 w-3.5" />
+            <span>Sample data</span>
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="pressable row-hover relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium"
+            style="background-color: var(--bg-surface); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-hairline);"
+            onclick={onOpenFiles}
+          >
+            {#if hasSplitHints}
+              <AlertTriangle class="h-3.5 w-3.5" style="color: var(--warning-ink);" />
+            {:else}
+              <FolderKanban class="h-3.5 w-3.5" style="color: var(--text-muted);" />
+            {/if}
+            <span class="mono-num">{loadedFileCount} file{loadedFileCount === 1 ? '' : 's'}</span>
+          </button>
+        {/if}
 
         <button
           type="button"

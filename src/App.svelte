@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { AlertTriangle, Plus, Upload } from '@lucide/svelte';
+  import { AlertTriangle, Plus, Upload, Eye, ArrowLeft } from '@lucide/svelte';
   import ParseWorker from './lib/parser.worker?worker';
   import type { ParseWorkerMessage, ParseWorkerRequest } from './lib/parser.worker';
   import { computeAnalytics, extractAvailableYears, mergeAndDedupeEvents } from './lib/analytics';
   import { analyzeSplitFileHints, extractFilesFromDataTransfer } from './lib/file-utils';
+  import { generateSampleArchive } from './lib/sample-data';
   import { toast } from './lib/toast.svelte';
   import type {
     ArtistStat,
@@ -50,6 +51,7 @@
   let rawEvents = $state<RawStreamEvent[]>([]);
   let loadedFiles = $state<ParsedFileSummary[]>([]);
   let duplicatesRemoved = $state(0);
+  let isSampleMode = $state(false);
 
   // Filter state
   let filters = $state<FilterState>({
@@ -173,11 +175,42 @@
     rawEvents = [];
     loadedFiles = [];
     duplicatesRemoved = 0;
+    isSampleMode = false;
     inspectedArtist = null;
     inspectedTrack = null;
     hintsDismissed = false;
     filters.year = 'all';
     toast.push('Archive cleared', { tone: 'neutral' });
+  }
+
+  function loadSampleReport() {
+    const sample = generateSampleArchive();
+    rawEvents = sample.events;
+    loadedFiles = sample.fileSummaries;
+    duplicatesRemoved = 0;
+    isSampleMode = true;
+    inspectedArtist = null;
+    inspectedTrack = null;
+    hintsDismissed = false;
+    filters.year = 'all';
+    filters.mode = 'all';
+    filters.skipSec = 30;
+    window.scrollTo({ top: 0 });
+    toast.push('Viewing sample report', {
+      description: 'Demo data loaded. Upload your own Spotify files anytime.',
+      tone: 'neutral',
+    });
+  }
+
+  function exitSampleMode() {
+    rawEvents = [];
+    loadedFiles = [];
+    duplicatesRemoved = 0;
+    isSampleMode = false;
+    inspectedArtist = null;
+    inspectedTrack = null;
+    filters.year = 'all';
+    window.scrollTo({ top: 0 });
   }
 
   function ingestFiles(files: File[], append: boolean) {
@@ -209,7 +242,11 @@
         parsing.active = false;
         hintsDismissed = false;
 
-        if (append && rawEvents.length > 0) {
+        // Never merge real user files into dummy sample data
+        const shouldAppend = append && !isSampleMode && rawEvents.length > 0;
+        isSampleMode = false;
+
+        if (shouldAppend) {
           const merged = mergeAndDedupeEvents(rawEvents, msg.events);
           rawEvents = merged.events;
 
@@ -290,7 +327,7 @@
     dashDragging = false;
     if (!e.dataTransfer) return;
     const files = await extractFilesFromDataTransfer(e.dataTransfer);
-    if (files.length) ingestFiles(files, true);
+    if (files.length) ingestFiles(files, !isSampleMode);
   }
 </script>
 
@@ -366,10 +403,10 @@
     >
       <Upload class="h-5 w-5" style="color: var(--accent);" />
       <p class="text-sm font-medium" style="color: var(--text-primary);">
-        Drop to merge files into your archive
+        {isSampleMode ? 'Drop to replace sample with your files' : 'Drop to merge files into your archive'}
       </p>
       <p class="text-xs" style="color: var(--text-secondary);">
-        Duplicates are removed automatically.
+        {isSampleMode ? 'Your Spotify history stays 100% local in your browser.' : 'Duplicates are removed automatically.'}
       </p>
     </div>
   </div>
@@ -382,6 +419,7 @@
     onFilesSelected={(files) => ingestFiles(files, false)}
     onOpenFilePicker={() => openFilePicker(false)}
     onOpenFolderPicker={() => openFolderPicker(false)}
+    onLoadSample={loadSampleReport}
   />
 {:else}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -399,17 +437,60 @@
       excludedSkips={analytics?.excludedSkips ?? 0}
       loadedFileCount={includedFileCount}
       hasSplitHints={splitHints.length > 0}
+      {isSampleMode}
       {activeSection}
       {theme}
       onFilterChange={updateFilter}
       onOpenFiles={() => (filesModalOpen = true)}
+      onUploadOwn={() => openFilePicker(false)}
       onOpenGuide={() => (guideModalOpen = true)}
       onToggleTheme={toggleTheme}
     />
 
     <main class="mx-auto max-w-6xl space-y-12 px-4 pt-7 sm:px-6">
+      <!-- Sample Mode Banner -->
+      {#if isSampleMode}
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs"
+          style="background-color: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-border);"
+        >
+          <div class="flex items-start gap-2.5 min-w-0">
+            <Eye class="mt-0.5 h-4 w-4 shrink-0" style="color: var(--accent);" />
+            <div class="space-y-0.5">
+              <p class="font-medium" style="color: var(--text-primary);">
+                Viewing a sample report
+              </p>
+              <p style="color: var(--text-secondary);">
+                This is just demo data so you can explore the insights while waiting for Spotify’s email.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              class="pressable inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium"
+              style="background-color: var(--text-primary); color: var(--bg-page);"
+              onclick={() => openFilePicker(false)}
+            >
+              <Upload class="h-3.5 w-3.5" />
+              Upload your files
+            </button>
+            <button
+              type="button"
+              class="pressable inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium row-hover"
+              style="background-color: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-card);"
+              onclick={exitSampleMode}
+            >
+              <ArrowLeft class="h-3.5 w-3.5" />
+              Back
+            </button>
+          </div>
+        </div>
+      {/if}
+
       <!-- Split-file advisory banner if a year looks partial -->
-      {#if splitHints.length > 0 && !hintsDismissed}
+      {#if !isSampleMode && splitHints.length > 0 && !hintsDismissed}
         <div
           class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs"
           style="background-color: var(--warning-bg); box-shadow: inset 0 0 0 1px var(--warning-border); color: var(--warning-ink);"
