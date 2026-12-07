@@ -52,10 +52,10 @@
         class="flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold"
         style="background-color: var(--text-primary); color: var(--bg-page);"
       >
-        L
+        S
       </span>
       <span class="text-sm font-semibold tracking-tight" style="color: var(--text-primary);">
-        Liner Notes
+        Spotify Insights
       </span>
     </div>
 
@@ -74,8 +74,8 @@
     </button>
   </header>
 
-  <!-- Main Stage -->
-  <main class="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-5 py-8">
+  <!-- Main Stage (top-anchored so expanding the guide never shifts elements above) -->
+  <main class="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-10 pb-16 sm:pt-20">
     <div class="space-y-8">
       <div class="max-w-xl space-y-2.5">
         <h1
@@ -110,8 +110,8 @@
             </div>
             <p class="max-w-md text-[13px] leading-relaxed" style="color: var(--text-secondary);">
               Merges multi-year exports and split files like
-              <code class="mono-num text-xs" style="color: var(--text-primary);">2021.json</code> +
-              <code class="mono-num text-xs" style="color: var(--text-primary);">2021_1.json</code>
+              <code class="mono-num text-xs" style="color: var(--text-primary);">2026.json</code> +
+              <code class="mono-num text-xs" style="color: var(--text-primary);">2026_1.json</code>
               automatically.
             </p>
           </div>
@@ -153,7 +153,7 @@
       <div class="surface-card overflow-hidden">
         <button
           type="button"
-          class="pressable flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left row-hover"
+          class="row-interactive flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-3.5 text-left"
           aria-expanded={tutorialOpen}
           onclick={() => (tutorialOpen = !tutorialOpen)}
         >
@@ -173,11 +173,18 @@
           </span>
         </button>
 
-        {#if tutorialOpen}
-          <div class="tutorial-body px-5 pt-3 pb-5" style="border-top: 1px solid var(--border-hairline);">
-            <TutorialSteps />
+        <div
+          class="accordion-grid"
+          class:is-open={tutorialOpen}
+          aria-hidden={!tutorialOpen}
+          inert={!tutorialOpen}
+        >
+          <div class="accordion-inner">
+            <div class="px-5 pt-3.5 pb-5" style="border-top: 1px solid var(--border-hairline);">
+              <TutorialSteps />
+            </div>
           </div>
-        {/if}
+        </div>
       </div>
     </div>
   </main>
@@ -200,19 +207,31 @@
   }
 
   .chevron {
-    transition: transform 200ms var(--ease-out);
+    transition: transform 220ms var(--ease-out);
   }
 
-  .tutorial-body {
-    opacity: 1;
-    transform: translateY(0);
+  .accordion-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
     transition:
-      opacity 180ms var(--ease-out),
-      transform 180ms var(--ease-out);
+      grid-template-rows 240ms var(--ease-out),
+      opacity 180ms var(--ease-out);
+  }
 
-    @starting-style {
-      opacity: 0;
-      transform: translateY(-4px);
+  .accordion-grid.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .accordion-inner {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chevron,
+    .accordion-grid {
+      transition-duration: 0ms;
     }
   }
 </style>

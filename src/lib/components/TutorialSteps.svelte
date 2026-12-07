@@ -24,7 +24,7 @@
     },
     {
       title: 'Unzip and drop here',
-      detail: 'Drop the unzipped folder or select your Streaming_History_Audio_*.json files — including split parts like 2021_1.json.',
+      detail: 'Drop the unzipped folder or select your Streaming_History_Audio_*.json files — including split parts like 2026_1.json.',
     },
   ];
 </script>
@@ -59,9 +59,9 @@
       <span class="font-medium" style="color: var(--text-primary);">Extended vs. Account data:</span>
       Basic Account data only covers recent months and omits album, shuffle, and skip metadata. Large years in Extended
       history are split across files like
-      <code class="mono-num text-[11px]" style="color: var(--text-primary);">2021.json</code>
+      <code class="mono-num text-[11px]" style="color: var(--text-primary);">2026.json</code>
       and
-      <code class="mono-num text-[11px]" style="color: var(--text-primary);">2021_1.json</code>
+      <code class="mono-num text-[11px]" style="color: var(--text-primary);">2026_1.json</code>
       — dropping the whole folder merges them automatically.
     </p>
   </div>

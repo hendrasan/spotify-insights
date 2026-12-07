@@ -46,13 +46,24 @@
     shufflePct >= 60 ? 'Spontaneous shuffler' : shufflePct <= 40 ? 'Intentional curator' : 'Balanced playback',
   );
 
+  let avgPlaysPerTrack = $derived((data.totalPlays / Math.max(1, data.uniqueTracks)).toFixed(1));
+  let avgTracksPerArtist = $derived((data.uniqueTracks / Math.max(1, data.uniqueArtists)).toFixed(1));
+
   let kpis = $derived([
     { label: 'Total listening', value: fmtHours(data.totalMs), sub: fmtMins(data.totalMs) },
-    { label: 'Valid plays', value: data.totalPlays.toLocaleString(), sub: `Excl. <${skipSec}s skips` },
-    { label: 'Unique tracks', value: data.uniqueTracks.toLocaleString(), sub: 'Distinct recordings' },
-    { label: 'Unique artists', value: data.uniqueArtists.toLocaleString(), sub: 'Distinct creators' },
-    { label: 'Active days', value: data.activeDays.toLocaleString(), sub: `Best streak ${data.maxActiveStreak}d` },
-    { label: 'Completion rate', value: `${completionRate}%`, sub: 'Played to finish' },
+    {
+      label: 'Plays',
+      value: data.totalPlays.toLocaleString(),
+      sub: skipSec > 0 ? `Excluding <${skipSec}s skips` : 'All logged plays',
+    },
+    { label: 'Unique tracks', value: data.uniqueTracks.toLocaleString(), sub: `Avg ${avgPlaysPerTrack} plays each` },
+    { label: 'Unique artists', value: data.uniqueArtists.toLocaleString(), sub: `Avg ${avgTracksPerArtist} tracks each` },
+    {
+      label: 'Active days',
+      value: data.activeDays.toLocaleString(),
+      sub: `${data.maxActiveStreak}-day longest streak`,
+    },
+    { label: 'Completion rate', value: `${completionRate}%`, sub: 'Finished without skipping' },
   ]);
 </script>
 
@@ -60,10 +71,10 @@
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <div>
       <h2 class="text-lg font-semibold tracking-tight" style="color: var(--text-primary);">
-        Overview &amp; bookends
+        Overview
       </h2>
       <p class="text-[13px]" style="color: var(--text-secondary);">
-        Executive summary, period boundaries, longest uninterrupted session, and listening profile.
+        Your listening totals, first and last plays, longest session, and overall habits.
       </p>
     </div>
   </div>
@@ -88,7 +99,7 @@
   <!-- Bookends & Marathon -->
   <div class="surface-card grid grid-cols-1 divide-y lg:grid-cols-3 lg:divide-x lg:divide-y-0" style="border-color: var(--border-hairline);">
     <div class="p-4 sm:p-5" style="border-color: var(--border-hairline);">
-      <p class="text-xs font-medium" style="color: var(--accent);">First play of period</p>
+      <p class="text-xs font-medium" style="color: var(--text-muted);">First play of period</p>
       <p class="mt-1.5 truncate text-sm font-medium" style="color: var(--text-primary);" title={data.firstEvent.track}>
         {data.firstEvent.track}
       </p>
@@ -127,7 +138,7 @@
     <div class="surface-card p-4">
       <p class="text-xs" style="color: var(--text-muted);">Peak listening hour</p>
       <p class="mono-num mt-1 text-base font-semibold" style="color: var(--text-primary);">{peakHourLabel}</p>
-      <p class="mt-0.5 text-xs" style="color: var(--accent);">{peakArchetype}</p>
+      <p class="mt-0.5 text-xs" style="color: var(--text-secondary);">{peakArchetype}</p>
     </div>
 
     {#if topArtist}
@@ -137,13 +148,13 @@
         onclick={() => topArtist && onInspectArtist(topArtist)}
       >
         <div class="flex items-center justify-between gap-2">
-          <p class="text-xs" style="color: var(--text-muted);">Top obsession</p>
+          <p class="text-xs" style="color: var(--text-muted);">Top artist</p>
           <ArrowUpRight class="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" style="color: var(--text-muted);" />
         </div>
         <p class="mt-1 truncate text-base font-semibold" style="color: var(--text-primary);" title={topArtist.artist}>
           {topArtist.artist}
         </p>
-        <p class="mono-num mt-0.5 text-xs" style="color: var(--accent);">
+        <p class="mono-num mt-0.5 text-xs" style="color: var(--text-secondary);">
           {fmtHoursPrecise(topArtist.ms)} / {topArtist.plays.toLocaleString()} plays
         </p>
       </button>

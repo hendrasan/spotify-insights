@@ -68,10 +68,10 @@
             class="flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold"
             style="background-color: var(--text-primary); color: var(--bg-page);"
           >
-            L
+            S
           </span>
           <span class="text-sm font-semibold tracking-tight" style="color: var(--text-primary);">
-            Liner Notes
+            Spotify Insights
           </span>
         </div>
 
